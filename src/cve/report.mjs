@@ -34,7 +34,10 @@ export async function approveAi(c, by) {
 export async function writePage(c, out) {
   const read = async (n) => JSON.parse(await fs.readFile(path.join(dirOf(c.id), `${n}.json`), "utf8"));
   const { dir, ...info } = c;
-  const data = { case: info, files: (await read("project")).files, candidates: [await read("before"), await read("april"), await read("november"), ...(await read("ai").then((x) => [x], () => []))] };
+  // Review notes belong to one exact change. They are dropped if a newer run replaced it.
+  const ai = await read("ai").catch(() => null), review = await read("review").catch(() => null);
+  if (ai && review?.of === ai.patchHash) ai.review = review;
+  const data = { case: info, files: (await read("project")).files, candidates: [await read("before"), await read("april"), await read("november"), ...(ai ? [ai] : [])] };
   const page = await fs.readFile(path.join(root, "ui", "cve.html"), "utf8"), slot = '<script id="data" type="application/json">null</script>';
   if (!page.includes(slot)) throw new Error("The page has no place for the data.");
   await fs.mkdir(path.dirname(out), { recursive: true });

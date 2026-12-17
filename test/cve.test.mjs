@@ -19,6 +19,11 @@ test("agents can't leave the project or touch its tests", async () => {
   await assert.rejects(project.read(".git/config"), /Outside/);
   await assert.rejects(project.replace("src/test/OpenEXRUtilTest/main.cpp", "int", "long"), /Only files under/);
 });
+test("a saved change can be applied again, exactly", async () => {
+  await project.reset(); await project.applyPatch(path.join(c.dir, "november.patch"));
+  const diff = await project.diff(), file = path.join(project.home, "again.patch"); await fs.writeFile(file, diff);
+  await project.reset(); await project.applyPatch(file); assert.equal(await project.diff(), diff); await project.reset();
+});
 test("code that doesn't build is never judged by an old program", async () => {
   await project.reset();
   await fs.appendFile(path.join(project.src, "src/lib/OpenEXRUtil/ImfImageChannel.cpp"), "\nthis is not C++\n");

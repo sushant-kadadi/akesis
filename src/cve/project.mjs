@@ -80,7 +80,8 @@ export async function openProject(c, log = () => {}) {
     case: c, src, home, isolated: (await isolation()).length > 0,
     reset: async () => { await git("reset", "-q", "--hard", "main"); await git("clean", "-fdq"); },
     applyPatch: (file) => git("apply", file),
-    diff: () => git("diff", "main", "--", "."),
+    // Not trimmed: a patch that loses its last lines can't be applied again.
+    diff: async () => { const r = await run("git", ["diff", "main", "--", "."], { cwd: src, env: gitEnv() }); if (r.code) throw new Error(`git diff failed: ${r.stderr.slice(-300)}`); return r.stdout; },
     changed: async () => (await git("status", "--porcelain")).split("\n").filter(Boolean).map((l) => l.trim().split(/\s+/).at(-1)),
     files: async () => { const list = (await git("ls-files", "src")).split("\n").filter((f) => /\.(c|cpp|h)$/.test(f)); return Promise.all(list.map(async (f) => [f, (await fs.readFile(path.join(src, f), "utf8")).split("\n").length - 1])); },
     async search(pattern, where = "src") {

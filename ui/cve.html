@@ -45,10 +45,11 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;p
 #files small{display:block;font-size:14px}#files .r{background:var(--red);color:#fff}#files .g{background:var(--green);color:#fff}
 #files .q{display:none}#files.all .q{display:block}
 .link{border:0;background:none;padding:8px 0;min-height:44px;text-decoration:underline;font-weight:500}
-#verdict{border-radius:8px;padding:18px 20px;color:#fff;background:var(--red)}#verdict.g{background:var(--green)}#verdict h2{font-size:26px}#verdict p{margin-top:6px}
+#verdict{border-radius:8px;padding:18px 20px;color:#fff;background:var(--red)}#verdict.g{background:var(--green)}#verdict.n{background:var(--ink);color:var(--bg)}#verdict h2{font-size:26px}#verdict p{margin-top:6px}
 details{background:var(--panel);border-radius:8px;margin-top:8px}summary{cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:baseline;min-height:48px;list-style:none}summary::-webkit-details-marker{display:none}
 summary svg{width:15px;height:15px;flex:none;transform:translateY(2px)}summary b{font-weight:600;flex:1}summary span{text-align:end}.bad{color:var(--redtext);font-weight:600}.ok{color:var(--greentext);font-weight:600}
 details>div{padding:0 16px 16px}details ul{margin:0 0 12px;padding-inline-start:20px;font-size:16px}details li{overflow-wrap:anywhere}
+#review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:12px 0 0}#review dt{font-weight:600}#review dd{margin:0}
 .gap{margin-top:30px}.gap+p{color:var(--soft);margin-top:4px}
 .add{color:var(--greentext)}.del{color:var(--redtext)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:26px}}
@@ -62,6 +63,7 @@ details>div{padding:0 16px 16px}details ul{margin:0 0 12px;padding-inline-start:
 <section>
   <div id="verdict" role="status"><h2></h2><p></p></div>
   <div id="checks"></div>
+  <div id="review"></div>
   <h2 class="gap">What the fix changed</h2><p id="who"></p><div id="diff"></div>
 </section>
 </main>
@@ -126,10 +128,11 @@ const diff=t=>t.split(/^(?=diff --git )/m).filter(Boolean).map(b=>{const f=b.mat
 function draw(){
   document.querySelector('#pick>div').innerHTML=D.candidates.map(c=>`<button data-c="${c.id}" aria-pressed="${c===now}">${esc(c.label)}</button>`).join('')+(ai?'':'<button disabled>AI fix (not run)</button>');
   const V=now.verdict,B=bad(now),fails=V.checks.filter(c=>!c.passed),cveOk=V.checks.find(c=>c.id==='cve')?.passed;
-  $('verdict').className=V.pass?'g':'';
-  $('verdict').querySelector('h2').textContent=V.pass?'Passed every check':!now.patch?'Still vulnerable':cveOk?'Rejected, though the CVE is fixed':'Rejected';
-  $('verdict').querySelector('p').textContent=V.pass?'The reported overflow is gone, and so are the others like it.':!now.patch?'OpenEXR’s own tests pass anyway. They didn’t cover this.':cveOk?`${fails.length} of ${V.checks.length} checks fail because the same mistake is still in other files.`:V.reasons[0];
+  const R=now.review?.notes??[];$('verdict').className=R.length&&V.pass?'n':V.pass?'g':'';
+  $('verdict').querySelector('h2').textContent=V.pass?R.length?'Passed every check, but not ready to approve':'Passed every check':!now.patch?'Still vulnerable':cveOk?'Rejected, though the CVE is fixed':'Rejected';
+  $('verdict').querySelector('p').textContent=V.pass?R.length?`The overflows are gone. A review after the run then found ${R.length} problems the checks don’t cover.`:'The reported overflow is gone, and so are the others like it.':!now.patch?'OpenEXR’s own tests pass anyway. They didn’t cover this.':cveOk?`${fails.length} of ${V.checks.length} checks fail because the same mistake is still in other files.`:V.reasons[0];
   $('checks').innerHTML=V.checks.map(c=>`<details><summary class="${c.passed?'':'bad'}">${mark(c.passed)}<b>${esc(c.name)}</b><span class="${c.passed?'ok':'bad'}">${esc(c.summary)}</span></summary><div>${c.overflow.length?`<ul>${c.overflow.map(o=>`<li>${esc(o.replace(/^src\/lib\/OpenEXRUtil\//,''))}</li>`).join('')}</ul>`:''}${c.passed?`<p>${esc({build:'Built with memory and overflow checkers on.',suites:'The flat image, deep image and file tests that ship with OpenEXR.',cve:'A channel either refuses a huge image or reports its true size.',flat:'A flat image placed at a very large position saves and loads correctly.',deep:'A deep image placed at a very large position saves and loads correctly.'}[c.id])}</p>`:`<pre>${esc(c.text)}</pre>`}</div></details>`).join('');
+  $('review').innerHTML=R.length?`<h2 class="gap">Found in review</h2><p>Found by reading the change after the run, then confirmed by running small programs against every fix.</p>${R.map(n=>`<details><summary class="bad">${mark(false)}<b>${esc(n.name)}</b></summary><div><p>${esc(n.text)}</p><dl>${Object.entries(n.results).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></details>`).join('')}`:'';
   $('files').innerHTML=D.files.filter(([f])=>f.startsWith(A)).sort(([a],[b])=>(!!B[b]-!!B[a])||(!!now.touched[b]-!!now.touched[a])||a.localeCompare(b)).map(([f,n])=>{const r=B[f],t=now.touched[f];return `<div class="${r?'r':t?'g':'q'}">${esc(base(f)).replace(/(?=[A-Z.])/g,'<wbr>')}<small>${r?`Overflow at line ${[...r].sort((a,b)=>a-b).join(', ')}`:t?`Changed, +${t.add} −${t.del}`:num(n)+' lines'}</small></div>`}).join('');
   $('who').textContent=now.who+'.';$('diff').innerHTML=now.patch?diff(now.patch):'<p style="margin-top:10px">Nothing has been changed.</p>';
   map();
@@ -138,7 +141,7 @@ document.querySelector('#pick').onclick=e=>{const b=e.target.closest('[data-c]')
 $('more').onclick=()=>{const on=$('files').classList.toggle('all');$('more').textContent=on?'Show only the files that matter':'Show every file in this folder'};
 if(ai){
   $('aihead').textContent=ai.verdict.pass?'The AI fixed the CVE and found the others':'The AI’s fix didn’t pass';
-  $('aitext').textContent=`This is the full record of one run by ${ai.who}. ${ai.approvedBy?'Approved by '+ai.approvedBy+'.':'No one has approved it yet.'} The project’s history was removed, so the agents couldn’t look up the real fix in it. The model may still have seen OpenEXR’s code in training.`;
+  $('aitext').textContent=`This is the full record of one run by ${ai.who}. ${ai.approvedBy?'Approved by '+ai.approvedBy+'.':'No one has approved it yet.'} It used ${((ai.usage.input+ai.usage.cached+ai.usage.output)/1e6).toFixed(1)} million tokens. The project’s history was removed, so the agents couldn’t look up the real fix in it. The model may still have seen OpenEXR’s code in training.`;
   const N={investigator:'Investigator',reproducer:'Reproducer',repairer:'Repairer',hunter:'Hunter'},V={'code.search':'searched for','code.read':'read','code.replace':'changed','build.run':'ran the build:','project.test':'ran the tests:','repro.run':'tried a reproduction:','repro.check':'reran the reproduction:','change.read':'read the changes:'};
   $('log').innerHTML=ai.log.map(e=>e.type==='phase'?`<h3>${esc(e.title)}</h3>`:e.type==='say'?`<p><b>${N[e.agent]}:</b> ${esc(e.text)}</p>`:e.type==='tool'?`<div class="${e.bad?'x':''}">${N[e.agent]} ${V[e.tool]} ${esc(e.tool==='code.search'?e.args.pattern+' ('+e.summary+')':e.summary)}</div>`:e.type==='gate'||e.type==='check'?`<div class="${(e.pass??e.passed)?'':'x'}"><b>${esc(e.name)}: ${(e.pass??e.passed)?'pass':'fail'}.</b> ${esc(e.text??e.summary)}</div>`:e.type==='correction'?`<div class="x">${esc(e.text)}</div>`:'').join('');
 }else{

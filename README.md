@@ -13,7 +13,9 @@ The example is real. In April 2026, OpenEXR fixed CVE-2026-41142, an integer ove
 | None | pass | fails | 2 fail |
 | April | pass | passes | 2 fail |
 | November, moved back | pass | passes | pass |
-| Akesis's agents | not run yet | | |
+| Akesis's agents, one run, Dec 17, 2026 | pass | passes | pass |
+
+That run used Claude Sonnet 5.5, about 8 minutes and about $0.75 of tokens. **It isn't ready to approve.** Reading the change afterwards turned up two problems the checks don't cover: it refuses some images that worked before, and a sampling rate of 0 still crashes, which the April fix handled. The details are in `runs/cve-openexr-41142/review.json` and on the page.
 
 Four agents work from the advisory and the April code only: an investigator, a reproducer, a repairer and a hunter that looks for the same mistake elsewhere. A judge, which is plain code, then runs checks the agents were never told about.
 
