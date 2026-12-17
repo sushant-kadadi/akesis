@@ -1,0 +1,10 @@
+{
+  "coordinator": ["notes.add", "rules.propose"],
+  "tracer": ["catalog.read", "versions.scan", "history.search"],
+  "challenger": ["service.read", "attack.run", "behavior.compare"],
+  "fixer": ["notes.read", "versions.list", "scan.check", "branch.change", "tests.run"],
+  "investigator": ["code.search", "code.read"],
+  "reproducer": ["code.search", "code.read", "repro.run"],
+  "repairer": ["code.search", "code.read", "code.replace", "build.run", "project.test", "repro.check"],
+  "hunter": ["code.search", "code.read", "change.read"]
+}

@@ -1,0 +1,7 @@
+node_modules
+.cache
+workspace
+runs/*
+!runs/sample
+*.pem
+!runs/cve-openexr-41142

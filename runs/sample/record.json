@@ -1,0 +1,155 @@
+{
+  "record": {
+    "type": "akesis/recall-record/v1",
+    "recall": {
+      "id": "R-2026-001",
+      "library": "jsonata",
+      "version": "2.2.2",
+      "previous": "2.2.0",
+      "title": "jsonata 2.2.2 is unsafe",
+      "reason": "Approved in September as the fix for CVE-2026-77414. It stops that attack, but two others now run code.",
+      "source": "https://github.com/jsonata-js/jsonata/issues/859"
+    },
+    "brain": {
+      "kind": "scripted",
+      "label": "Scripted agents, no AI model"
+    },
+    "checks": "louislam/uptime-kuma@43ee942",
+    "closedAt": "2026-12-17T19:05:45.831Z",
+    "services": [
+      {
+        "service": "webhook-router",
+        "owner": "Integrations",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 2,
+          "finding": "exposed"
+        },
+        "after": {
+          "version": "2.3.3",
+          "commit": "2c9084b5d9f5690d83f965c757a319e4b2a1d532",
+          "attacksThrough": 0,
+          "testsPassed": true,
+          "behaviorChanges": []
+        },
+        "approvedBy": "policy: no behavior change"
+      },
+      {
+        "service": "pickup-scheduler",
+        "owner": "Customer Operations",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 2,
+          "finding": "exposed"
+        },
+        "after": {
+          "version": "2.3.3",
+          "commit": "064c8c6e1d3c21829a2e9a4bd7a7b00bc8ddf9a0",
+          "attacksThrough": 0,
+          "testsPassed": true,
+          "behaviorChanges": [
+            {
+              "sample": "St. John's pickup",
+              "before": {
+                "pickup": "2026-12-16 12:30 -04:30",
+                "note": "Dock at St. John's"
+              },
+              "after": {
+                "pickup": "2026-12-16 13:30 -03:30",
+                "note": "Dock at St. John's"
+              }
+            }
+          ]
+        },
+        "approvedBy": {
+          "choice": "approve",
+          "by": "Sample Approver"
+        }
+      },
+      {
+        "service": "report-builder",
+        "owner": "Reporting",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 2,
+          "finding": "exposed"
+        },
+        "after": {
+          "version": "2.3.3",
+          "commit": "5788fab2c527e0234b3c74969dbe670c21986365",
+          "attacksThrough": 0,
+          "testsPassed": true,
+          "behaviorChanges": []
+        },
+        "approvedBy": "policy: no behavior change"
+      },
+      {
+        "service": "label-printer",
+        "owner": "Warehouse",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 2,
+          "finding": "exposed"
+        },
+        "after": {
+          "version": "2.3.3",
+          "commit": "9b71cfe359f6383f19bbf81be109e746754b8495",
+          "attacksThrough": 0,
+          "testsPassed": true,
+          "behaviorChanges": []
+        },
+        "approvedBy": "policy: no behavior change"
+      },
+      {
+        "service": "alert-rules",
+        "owner": "Observability",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 0,
+          "finding": "contained"
+        },
+        "after": null,
+        "approvedBy": null
+      },
+      {
+        "service": "rate-engine",
+        "owner": "Pricing",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 0,
+          "finding": "unreachable"
+        },
+        "after": null,
+        "approvedBy": null
+      },
+      {
+        "service": "audit-export",
+        "owner": "Compliance",
+        "before": {
+          "version": "2.2.2",
+          "attacksThrough": 0,
+          "finding": "unused"
+        },
+        "after": null,
+        "approvedBy": null
+      }
+    ],
+    "rejected": [
+      {
+        "service": "webhook-router",
+        "version": "2.2.0",
+        "reasons": [
+          "1 of 3 attacks still get through",
+          "the scanner reports 3 known problems"
+        ]
+      }
+    ],
+    "rule": {
+      "choice": "approve",
+      "by": "Sample Approver"
+    },
+    "unknown": []
+  },
+  "signature": "nJoGNynGzXjHjOMHRHtrmBdxv9fyRGlxg0ohvjzYkVlUy4JUCUCDsC0PQ87ItHeNFRHxFYeCYgZRBdtYpONjBQ==",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA4347BenLPIM4RPZwRAOry8ORW8AIX86i6d2szkaW4is=\n-----END PUBLIC KEY-----\n"
+}

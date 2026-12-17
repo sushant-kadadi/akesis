@@ -1,0 +1,14 @@
+{
+  "id": "openexr-41142",
+  "cve": "CVE-2026-41142",
+  "project": "OpenEXR",
+  "repo": "https://github.com/AcademySoftwareFoundation/openexr",
+  "base": "0592ee539f33c122c90f09238579b902d838afb4^",
+  "aprilFix": "0592ee539f33c122c90f09238579b902d838afb4",
+  "novemberFix": "c6848157f89520355e97b4c9363f47a509d720cc",
+  "area": "src/lib/OpenEXRUtil",
+  "editable": "src/lib/",
+  "suites": ["testFlatImage", "testDeepImage", "testIO"],
+  "advisory": "CVE-2026-41142 (high). OpenEXR's utility image API works out how many pixels an image channel holds by multiplying the sampled width and height as 32-bit signed integers. For very large images the product overflows, so the channel's storage can be allocated far smaller than the image it claims to hold, and later writes land outside it. The reported location is ImageChannel::resize in the OpenEXRUtil library. Affected: 3.0.0 to 3.2.8, 3.3.0 to 3.3.10, 3.4.0 to 3.4.10.",
+  "advisoryUrl": "https://github.com/AcademySoftwareFoundation/openexr/security/advisories/GHSA-m25w-72cj-q6mg"
+}

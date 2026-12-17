@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Akesis CVE fix</title>
+<meta name="claude:search" content="A side-by-side judge for security fixes in a large C++ project. Switch between no fix, the April fix and the November fix of one OpenEXR vulnerability to see the codebase map, five real check results and the code changes. Similar to a code review or a security patch comparison.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap">
+<style>
+/* Same shop as the recall page: enamel ground, red and green inspection colours. The picture is the codebase itself. */
+:root{--f:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;color-scheme:light dark;--bg:light-dark(#c3d3c8,#17231e);--panel:light-dark(#f7faf7,#22322b);--ink:light-dark(#14211b,#e9f1ec);--soft:light-dark(#45574d,#a9bcb1);--line:light-dark(#a3b7aa,#3a5046);--cell:light-dark(#8fa998,#3f574c);--cell2:light-dark(#a9bfb0,#30443b);--red:#c9231b;--green:#1c7a45;--redtext:light-dark(#a81a13,#ff8f85);--greentext:light-dark(#136136,#7fd6a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--f);overflow-x:clip}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:600}h2{font-size:24px}h3{font-size:18px}p{margin:0}a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.w{max-width:1320px;margin:auto;padding-inline:max(3vw,16px)}
+pre{margin:0;overflow-x:auto;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding-top:18px;padding-bottom:18px}
+.top{display:flex;justify-content:space-between;gap:4px 20px;flex-wrap:wrap;align-items:baseline}.top b{font-size:20px}.top span{color:var(--soft);font-size:15px}
+h1{font-size:clamp(29px,4vw,42px);letter-spacing:-.01em;margin-top:14px;max-width:24ch}
+header>p{font-size:18px;max-width:64ch;margin-top:10px}
+#pick{position:sticky;top:0;z-index:4;background:var(--bg);border-block:2px solid var(--ink)}
+#pick>div{display:flex;gap:6px;padding-block:8px}
+#pick button{flex:1;min-height:48px;border:2px solid transparent;border-radius:6px;background:none;font-weight:500;line-height:1.2;padding:6px 8px}
+#pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#pick button:disabled{color:var(--soft);cursor:default;font-weight:400}
+@media(max-width:600px){#pick button{font-size:15px;padding-inline:2px}}
+</style>
+<header class="w">
+  <div class="top"><b>Akesis</b><span id="mode"></span></div>
+  <h1>The CVE was fixed. The same mistake was still next door.</h1>
+  <p>OpenEXR is the image library behind much of the film industry. In April its team fixed CVE-2026-41142, where a size calculation overflowed. Other files had the same kind of overflow, and those lasted until November. Pick a fix to see how it holds up.</p>
+</header>
+<nav id="pick" aria-label="Choose a fix"><div class="w"></div></nav>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;padding-block:26px 44px;align-items:start}
+#map{display:block;width:100%;height:clamp(230px,36vw,430px);margin-top:12px;border-radius:4px}
+#map rect{stroke:var(--bg);stroke-width:.6}#map text{font:600 14px var(--f);fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+#area{margin-top:22px}#area p{color:var(--soft);font-size:16px;margin-top:4px}
+#files{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px;margin-top:12px}
+#files div{background:var(--cell2);border-radius:4px;padding:8px 10px;font-size:15px;line-height:1.3}
+#files small{display:block;font-size:14px}#files .r{background:var(--red);color:#fff}#files .g{background:var(--green);color:#fff}
+#files .q{display:none}#files.all .q{display:block}
+.link{border:0;background:none;padding:8px 0;min-height:44px;text-decoration:underline;font-weight:500}
+#verdict{border-radius:8px;padding:18px 20px;color:#fff;background:var(--red)}#verdict.g{background:var(--green)}#verdict h2{font-size:26px}#verdict p{margin-top:6px}
+details{background:var(--panel);border-radius:8px;margin-top:8px}summary{cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:baseline;min-height:48px;list-style:none}summary::-webkit-details-marker{display:none}
+summary svg{width:15px;height:15px;flex:none;transform:translateY(2px)}summary b{font-weight:600;flex:1}summary span{text-align:end}.bad{color:var(--redtext);font-weight:600}.ok{color:var(--greentext);font-weight:600}
+details>div{padding:0 16px 16px}details ul{margin:0 0 12px;padding-inline-start:20px;font-size:16px}details li{overflow-wrap:anywhere}
+.gap{margin-top:30px}.gap+p{color:var(--soft);margin-top:4px}
+.add{color:var(--greentext)}.del{color:var(--redtext)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:26px}}
+</style>
+<main class="w">
+<section>
+  <h2 id="size"></h2>
+  <svg id="map" role="img" aria-label="Map of the OpenEXR source, one block per file, sized by its length"></svg>
+  <div id="area"><h2>Inside OpenEXRUtil</h2><p>Red: the checks caught an overflow here. Green: this fix changed it.</p><div id="files"></div><button class="link" id="more">Show every file in this folder</button></div>
+</section>
+<section>
+  <div id="verdict" role="status"><h2></h2><p></p></div>
+  <div id="checks"></div>
+  <h2 class="gap">What the fix changed</h2><p id="who"></p><div id="diff"></div>
+</section>
+</main>
+
+<style>
+#how{background:var(--ink);color:var(--bg)}#how>div{padding-block:38px}#how h2{font-size:28px;max-width:26ch}#how>div>p{max-width:64ch;margin-top:8px}
+#crew{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;margin:26px 0 0;padding:0;list-style:none}
+#crew li{border-top:5px solid var(--bg);padding-top:10px}#crew p{margin-top:4px;font-size:16px}#crew .stop{border-color:light-dark(#ff8f85,#c9231b)}
+#log{margin-top:30px;overflow-wrap:anywhere}#log h3{margin:26px 0 8px;font-size:21px}#log p,#log div{max-width:80ch;margin-top:6px}#log b{font-weight:600}#log .x{color:light-dark(#ff8f85,#a81a13)}
+@media(max-width:860px){#crew{grid-template-columns:minmax(0,1fr);gap:16px}}
+footer{padding-block:26px 40px;font-size:16px}footer p+p{margin-top:10px}footer p{max-width:76ch}
+</style>
+<section id="how"><div class="w">
+  <h2 id="aihead"></h2><p id="aitext"></p>
+  <ol id="crew">
+    <li><h3>Investigator</h3><p>Reads the advisory and finds the lines that cause it.</p></li>
+    <li><h3>Reproducer</h3><p>Writes a small program that fails on the faulty code.</p></li>
+    <li><h3>Repairer</h3><p>Changes the library, rebuilds and runs the tests. It can’t edit tests.</p></li>
+    <li><h3>Hunter</h3><p>Assumes the same mistake is somewhere else, and goes looking.</p></li>
+    <li class="stop"><h3>Judge</h3><p>Not an AI. Runs checks the agents were never told about.</p></li>
+  </ol>
+  <div id="log"></div>
+</div></section>
+<footer class="w">
+  <p>Every result here came from building and running OpenEXR with memory and overflow checkers on. The check for the reported overflow is ours. The two checks for the same mistake elsewhere are OpenEXR’s own November regression tests.</p>
+  <p>The November fix was written for newer code. Its changes were moved back by hand so that all the fixes start from the same April code. Passing these checks doesn’t prove there are no other problems.</p>
+  <p id="links"></p>
+</footer>
+
+<script id="data" type="application/json">null</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const D=JSON.parse($('data').textContent),A=D.case.area+'/',num=n=>n.toLocaleString('en-US'),base=f=>f.split('/').at(-1);
+const ai=D.candidates.find(c=>c.id==='ai');let now=D.candidates.find(c=>c.id==='april');
+const mark=ok=>ok?'<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m1 8 4 4 8-10"/></svg>':'<svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="2.6"><path d="m2 2 10 10M12 2 2 12"/></svg>';
+const total=D.files.reduce((s,f)=>s+f[1],0);
+$('size').textContent=`${num(D.files.length)} files, ${num(total)} lines`;
+$('mode').textContent=ai?'Includes an AI fix by '+ai.who:'The OpenEXR team’s real fixes. Akesis’s agents haven’t run yet';
+$('links').innerHTML=`<a href="${esc(D.case.advisoryUrl)}">Security advisory</a>, <a href="${esc(D.case.repo)}/commit/${esc(D.case.aprilFix)}">April fix</a>, <a href="${esc(D.case.repo)}/commit/${esc(D.case.novemberFix)}">November fix</a>`;
+
+const bad=c=>{const m={};for(const k of c.verdict.checks)for(const o of k.overflow){const [f,l]=o.split(':');(m[f]??=new Set).add(+l)}return m};
+function split(items,x,y,w,h,out){ // halve the list by size until one item is left
+  if(items.length===1)return out.push([items[0],x,y,w,h]);
+  const sum=items.reduce((s,i)=>s+i.v,0);let a=0,i=0;while(i<items.length-1&&(a===0||a+items[i].v<=sum/2))a+=items[i++].v;
+  const r=sum?a/sum:.5;
+  if(w>h){split(items.slice(0,i),x,y,w*r,h,out);split(items.slice(i),x+w*r,y,w*(1-r),h,out)}else{split(items.slice(0,i),x,y,w,h*r,out);split(items.slice(i),x,y+h*r,w,h*(1-r),out)}
+}
+function map(){
+  const el=$('map'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const B=bad(now),groups={};
+  for(const [f,n] of D.files){const p=f.split('/'),g=p[1]==='lib'?p[2]:p[1]==='test'?'tests':'other';(groups[g]??=[]).push({f,v:Math.max(n,1)})}
+  const G=Object.entries(groups).map(([name,items])=>({name,items:items.sort((a,b)=>b.v-a.v),v:items.reduce((s,i)=>s+i.v,0)})).sort((a,b)=>b.v-a.v),boxes=[];
+  split(G,0,0,W,H,boxes);let s='',t='';
+  for(const [g,x,y,w,h] of boxes){const c=[];split(g.items,x+1.5,y+1.5,Math.max(w-3,1),Math.max(h-3,1),c);const util=A.includes('/'+g.name+'/');
+    s+=c.map(([i,a,b,d,e])=>`<rect x="${a.toFixed(1)}" y="${b.toFixed(1)}" width="${d.toFixed(1)}" height="${e.toFixed(1)}" fill="${B[i.f]?'var(--red)':now.touched[i.f]?'var(--green)':g.name==='tests'||g.name==='other'?'var(--cell2)':'var(--cell)'}"/>`).join('');
+    if(util)t+=`<rect x="${x+1}" y="${y+1}" width="${w-2}" height="${h-2}" style="fill:none;stroke:var(--ink);stroke-width:3"/>`;
+    if(w>g.name.length*8.5+12&&h>26&&!util)t+=`<text x="${x+8}" y="${y+20}">${esc(g.name)}</text>`;
+    if(util){const right=x+w+110<W;t+=`<text x="${right?x+w+6:x-6}" y="${Math.min(y+h/2+5,H-6)}" text-anchor="${right?'start':'end'}">OpenEXRUtil</text>`}}
+  el.innerHTML=s+t;
+}
+const diff=t=>t.split(/^(?=diff --git )/m).filter(Boolean).map(b=>{const f=b.match(/^diff --git a\/(\S+)/)[1],v=now.touched[f];return `<details><summary><b>${esc(base(f))}</b><span><span class="ok">+${v.add}</span> <span class="bad">−${v.del}</span></span></summary><div><pre>${b.split('\n').filter(l=>!/^(diff|index|---|\+\+\+)/.test(l)).map(l=>l[0]==='+'?`<span class="add">${esc(l)}</span>`:l[0]==='-'?`<span class="del">${esc(l)}</span>`:esc(l)).join('\n')}</pre></div></details>`}).join('');
+function draw(){
+  document.querySelector('#pick>div').innerHTML=D.candidates.map(c=>`<button data-c="${c.id}" aria-pressed="${c===now}">${esc(c.label)}</button>`).join('')+(ai?'':'<button disabled>AI fix (not run)</button>');
+  const V=now.verdict,B=bad(now),fails=V.checks.filter(c=>!c.passed),cveOk=V.checks.find(c=>c.id==='cve')?.passed;
+  $('verdict').className=V.pass?'g':'';
+  $('verdict').querySelector('h2').textContent=V.pass?'Passed every check':!now.patch?'Still vulnerable':cveOk?'Rejected, though the CVE is fixed':'Rejected';
+  $('verdict').querySelector('p').textContent=V.pass?'The reported overflow is gone, and so are the others like it.':!now.patch?'OpenEXR’s own tests pass anyway. They didn’t cover this.':cveOk?`${fails.length} of ${V.checks.length} checks fail because the same mistake is still in other files.`:V.reasons[0];
+  $('checks').innerHTML=V.checks.map(c=>`<details><summary class="${c.passed?'':'bad'}">${mark(c.passed)}<b>${esc(c.name)}</b><span class="${c.passed?'ok':'bad'}">${esc(c.summary)}</span></summary><div>${c.overflow.length?`<ul>${c.overflow.map(o=>`<li>${esc(o.replace(/^src\/lib\/OpenEXRUtil\//,''))}</li>`).join('')}</ul>`:''}${c.passed?`<p>${esc({build:'Built with memory and overflow checkers on.',suites:'The flat image, deep image and file tests that ship with OpenEXR.',cve:'A channel either refuses a huge image or reports its true size.',flat:'A flat image placed at a very large position saves and loads correctly.',deep:'A deep image placed at a very large position saves and loads correctly.'}[c.id])}</p>`:`<pre>${esc(c.text)}</pre>`}</div></details>`).join('');
+  $('files').innerHTML=D.files.filter(([f])=>f.startsWith(A)).sort(([a],[b])=>(!!B[b]-!!B[a])||(!!now.touched[b]-!!now.touched[a])||a.localeCompare(b)).map(([f,n])=>{const r=B[f],t=now.touched[f];return `<div class="${r?'r':t?'g':'q'}">${esc(base(f)).replace(/(?=[A-Z.])/g,'<wbr>')}<small>${r?`Overflow at line ${[...r].sort((a,b)=>a-b).join(', ')}`:t?`Changed, +${t.add} −${t.del}`:num(n)+' lines'}</small></div>`}).join('');
+  $('who').textContent=now.who+'.';$('diff').innerHTML=now.patch?diff(now.patch):'<p style="margin-top:10px">Nothing has been changed.</p>';
+  map();
+}
+document.querySelector('#pick').onclick=e=>{const b=e.target.closest('[data-c]');if(b){now=D.candidates.find(c=>c.id===b.dataset.c);draw()}};
+$('more').onclick=()=>{const on=$('files').classList.toggle('all');$('more').textContent=on?'Show only the files that matter':'Show every file in this folder'};
+if(ai){
+  $('aihead').textContent=ai.verdict.pass?'The AI fixed the CVE and found the others':'The AI’s fix didn’t pass';
+  $('aitext').textContent=`This is the full record of one run by ${ai.who}. ${ai.approvedBy?'Approved by '+ai.approvedBy+'.':'No one has approved it yet.'} The project’s history was removed, so the agents couldn’t look up the real fix in it. The model may still have seen OpenEXR’s code in training.`;
+  const N={investigator:'Investigator',reproducer:'Reproducer',repairer:'Repairer',hunter:'Hunter'},V={'code.search':'searched for','code.read':'read','code.replace':'changed','build.run':'ran the build:','project.test':'ran the tests:','repro.run':'tried a reproduction:','repro.check':'reran the reproduction:','change.read':'read the changes:'};
+  $('log').innerHTML=ai.log.map(e=>e.type==='phase'?`<h3>${esc(e.title)}</h3>`:e.type==='say'?`<p><b>${N[e.agent]}:</b> ${esc(e.text)}</p>`:e.type==='tool'?`<div class="${e.bad?'x':''}">${N[e.agent]} ${V[e.tool]} ${esc(e.tool==='code.search'?e.args.pattern+' ('+e.summary+')':e.summary)}</div>`:e.type==='gate'||e.type==='check'?`<div class="${(e.pass??e.passed)?'':'x'}"><b>${esc(e.name)}: ${(e.pass??e.passed)?'pass':'fail'}.</b> ${esc(e.text??e.summary)}</div>`:e.type==='correction'?`<div class="x">${esc(e.text)}</div>`:'').join('');
+}else{
+  $('aihead').textContent='Can a team of agents do better than the April fix?';
+  $('aitext').textContent='That’s the test, and it hasn’t been run yet. Four agents get only the advisory and the April code. The project’s history is removed, so they can’t look up the answer in it. Their fix then faces the same five checks as the fixes above.';
+}
+draw();const ro=new ResizeObserver(map);ro.observe($('map'));
+}
+</script></body></html>

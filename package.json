@@ -1,0 +1,11 @@
+{
+  "name": "akesis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A recall system for security fixes and AI-made changes that turn out to be wrong.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.21" },
+  "bin": { "akesis": "bin/akesis.mjs" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

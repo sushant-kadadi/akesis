@@ -1,0 +1,273 @@
+diff --git a/src/lib/OpenEXRUtil/ImfImageChannel.cpp b/src/lib/OpenEXRUtil/ImfImageChannel.cpp
+index 5c8820f4..64360af6 100644
+--- a/src/lib/OpenEXRUtil/ImfImageChannel.cpp
++++ b/src/lib/OpenEXRUtil/ImfImageChannel.cpp
+@@ -13,6 +13,9 @@
+ #include "ImfImageLevel.h"
+ #include <Iex.h>
+ 
++#include <cstdint>
++#include <limits>
++
+ using namespace IMATH_NAMESPACE;
+ using namespace IEX_NAMESPACE;
+ using namespace std;
+@@ -46,6 +49,13 @@ ImageChannel::channel () const
+ void
+ ImageChannel::resize ()
+ {
++    if (_xSampling < 1 || _ySampling < 1)
++    {
++        throw ArgExc (
++            "The x and y sampling rates for an image channel must be at "
++            "least 1.");
++    }
++
+     const Box2i& dataWindow = level ().dataWindow ();
+ 
+     if (dataWindow.min.x % _xSampling || dataWindow.min.y % _ySampling)
+@@ -67,7 +77,17 @@ ImageChannel::resize ()
+ 
+     _pixelsPerRow    = width / _xSampling;
+     _pixelsPerColumn = height / _ySampling;
+-    _numPixels       = _pixelsPerRow * _pixelsPerColumn;
++
++    const uint64_t w64 = static_cast<uint64_t> (_pixelsPerRow);
++    const uint64_t h64 = static_cast<uint64_t> (_pixelsPerColumn);
++    const uint64_t maxPixels =
++        static_cast<uint64_t> (std::numeric_limits<size_t>::max ());
++    if (w64 != 0 && h64 > maxPixels / w64)
++    {
++        throw ArgExc ("Image channel dimensions too large.");
++    }
++
++    _numPixels = static_cast<size_t> (w64 * h64);
+ }
+ 
+ void
+diff --git a/src/lib/OpenEXRUtil/ImfDeepImageChannel.cpp b/src/lib/OpenEXRUtil/ImfDeepImageChannel.cpp
+index 220527a5..1faad913 100644
+--- a/src/lib/OpenEXRUtil/ImfDeepImageChannel.cpp
++++ b/src/lib/OpenEXRUtil/ImfDeepImageChannel.cpp
+@@ -274,9 +274,16 @@ template <class T>
+ void
+ TypedDeepImageChannel<T>::resetBasePointer ()
+ {
++    //
++    // Compute the virtual base pointer in ptrdiff_t: min.y * pixelsPerRow()
++    // overflows a 32-bit int for a large dataWindow origin (see
++    // TypedFlatImageChannel::resetBasePointer).
++    //
++
+     _base = _sampleListPointers -
+-            level ().dataWindow ().min.y * pixelsPerRow () -
+-            level ().dataWindow ().min.x;
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.y) *
++                static_cast<ptrdiff_t> (pixelsPerRow ()) -
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.x);
+ }
+ 
+ template <>
+diff --git a/src/lib/OpenEXRUtil/ImfDeepImageChannel.h b/src/lib/OpenEXRUtil/ImfDeepImageChannel.h
+index 9096cfeb..b65e6c38 100644
+--- a/src/lib/OpenEXRUtil/ImfDeepImageChannel.h
++++ b/src/lib/OpenEXRUtil/ImfDeepImageChannel.h
+@@ -218,14 +218,14 @@ template <class T>
+ inline T*
+ TypedDeepImageChannel<T>::operator() (int x, int y)
+ {
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ template <class T>
+ inline const T*
+ TypedDeepImageChannel<T>::operator() (int x, int y) const
+ {
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ template <class T>
+@@ -233,7 +233,7 @@ inline T*
+ TypedDeepImageChannel<T>::at (int x, int y)
+ {
+     boundsCheck (x, y);
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ template <class T>
+@@ -241,21 +241,21 @@ inline const T*
+ TypedDeepImageChannel<T>::at (int x, int y) const
+ {
+     boundsCheck (x, y);
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ template <class T>
+ inline T* const*
+ TypedDeepImageChannel<T>::row (int r)
+ {
+-    return _base + r * pixelsPerRow ();
++    return _base + static_cast<ptrdiff_t> (r) * pixelsPerRow ();
+ }
+ 
+ template <class T>
+ inline const T* const*
+ TypedDeepImageChannel<T>::row (int r) const
+ {
+-    return _base + r * pixelsPerRow ();
++    return _base + static_cast<ptrdiff_t> (r) * pixelsPerRow ();
+ }
+ 
+ #ifndef COMPILING_IMF_DEEP_IMAGE_CHANNEL
+diff --git a/src/lib/OpenEXRUtil/ImfFlatImageChannel.cpp b/src/lib/OpenEXRUtil/ImfFlatImageChannel.cpp
+index 7af83c57..abec218f 100644
+--- a/src/lib/OpenEXRUtil/ImfFlatImageChannel.cpp
++++ b/src/lib/OpenEXRUtil/ImfFlatImageChannel.cpp
+@@ -130,9 +130,18 @@ template <class T>
+ void
+ TypedFlatImageChannel<T>::resetBasePointer ()
+ {
++    //
++    // Compute the virtual base pointer in ptrdiff_t. dataWindow origins
++    // are bounded by Header::sanityCheck(), but min.y * pixelsPerRow()
++    // overflows a 32-bit int for a large origin, which would leave _base
++    // wrong by a multiple of 2^32 elements: the decoder adds the origin
++    // offset back in 64-bit, so the two would not cancel.
++    //
++
+     _base = _pixels -
+-            (level ().dataWindow ().min.y / ySampling ()) * pixelsPerRow () -
+-            (level ().dataWindow ().min.x / xSampling ());
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.y / ySampling ()) *
++                static_cast<ptrdiff_t> (pixelsPerRow ()) -
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.x / xSampling ());
+ }
+ 
+ template class IMFUTIL_EXPORT_TEMPLATE_INSTANCE TypedFlatImageChannel<half>;
+diff --git a/src/lib/OpenEXRUtil/ImfFlatImageChannel.h b/src/lib/OpenEXRUtil/ImfFlatImageChannel.h
+index ac22f653..55542fa5 100644
+--- a/src/lib/OpenEXRUtil/ImfFlatImageChannel.h
++++ b/src/lib/OpenEXRUtil/ImfFlatImageChannel.h
+@@ -169,14 +169,16 @@ template <class T>
+ inline T&
+ TypedFlatImageChannel<T>::operator() (int x, int y)
+ {
+-    return _base[(y / ySampling ()) * pixelsPerRow () + (x / xSampling ())];
++    return _base[static_cast<ptrdiff_t> (y / ySampling ()) * pixelsPerRow () +
++                  (x / xSampling ())];
+ }
+ 
+ template <class T>
+ inline const T&
+ TypedFlatImageChannel<T>::operator() (int x, int y) const
+ {
+-    return _base[(y / ySampling ()) * pixelsPerRow () + (x / xSampling ())];
++    return _base[static_cast<ptrdiff_t> (y / ySampling ()) * pixelsPerRow () +
++                  (x / xSampling ())];
+ }
+ 
+ template <class T>
+@@ -184,7 +186,8 @@ inline T&
+ TypedFlatImageChannel<T>::at (int x, int y)
+ {
+     boundsCheck (x, y);
+-    return _base[(y / ySampling ()) * pixelsPerRow () + (x / xSampling ())];
++    return _base[static_cast<ptrdiff_t> (y / ySampling ()) * pixelsPerRow () +
++                  (x / xSampling ())];
+ }
+ 
+ template <class T>
+@@ -192,21 +195,22 @@ inline const T&
+ TypedFlatImageChannel<T>::at (int x, int y) const
+ {
+     boundsCheck (x, y);
+-    return _base[(y / ySampling ()) * pixelsPerRow () + (x / xSampling ())];
++    return _base[static_cast<ptrdiff_t> (y / ySampling ()) * pixelsPerRow () +
++                  (x / xSampling ())];
+ }
+ 
+ template <class T>
+ inline T*
+ TypedFlatImageChannel<T>::row (int r)
+ {
+-    return _base + r * pixelsPerRow ();
++    return _base + static_cast<ptrdiff_t> (r) * pixelsPerRow ();
+ }
+ 
+ template <class T>
+ inline const T*
+ TypedFlatImageChannel<T>::row (int n) const
+ {
+-    return _base + n * pixelsPerRow ();
++    return _base + static_cast<ptrdiff_t> (n) * pixelsPerRow ();
+ }
+ 
+ #ifndef COMPILING_IMF_FLAT_IMAGE_CHANNEL
+diff --git a/src/lib/OpenEXRUtil/ImfSampleCountChannel.cpp b/src/lib/OpenEXRUtil/ImfSampleCountChannel.cpp
+index 8e8347d2..9c4d1ca2 100644
+--- a/src/lib/OpenEXRUtil/ImfSampleCountChannel.cpp
++++ b/src/lib/OpenEXRUtil/ImfSampleCountChannel.cpp
+@@ -112,7 +112,11 @@ SampleCountChannel::set (int x, int y, unsigned int newNumSamples)
+     // arrays that describe it.
+     //
+ 
+-    size_t i = (_base + y * pixelsPerRow () + x) - _numSamples;
++    // y * pixelsPerRow() must be computed in ptrdiff_t: a large
++    // dataWindow origin overflows it as a 32-bit int (see
++    // resetBasePointer), giving a wild index i.
++    size_t i =
++        (_base + static_cast<ptrdiff_t> (y) * pixelsPerRow () + x) - _numSamples;
+ 
+     if (newNumSamples <= _numSamples[i])
+     {
+@@ -322,8 +326,16 @@ SampleCountChannel::resize ()
+ void
+ SampleCountChannel::resetBasePointer ()
+ {
+-    _base = _numSamples - level ().dataWindow ().min.y * pixelsPerRow () -
+-            level ().dataWindow ().min.x;
++    //
++    // Compute the virtual base pointer in ptrdiff_t: min.y * pixelsPerRow()
++    // overflows a 32-bit int for a large dataWindow origin (see
++    // TypedFlatImageChannel::resetBasePointer).
++    //
++
++    _base = _numSamples -
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.y) *
++                static_cast<ptrdiff_t> (pixelsPerRow ()) -
++            static_cast<ptrdiff_t> (level ().dataWindow ().min.x);
+ }
+ 
+ OPENEXR_IMF_INTERNAL_NAMESPACE_SOURCE_EXIT
+diff --git a/src/lib/OpenEXRUtil/ImfSampleCountChannel.h b/src/lib/OpenEXRUtil/ImfSampleCountChannel.h
+index d070b3e8..a7a9c73c 100644
+--- a/src/lib/OpenEXRUtil/ImfSampleCountChannel.h
++++ b/src/lib/OpenEXRUtil/ImfSampleCountChannel.h
+@@ -303,20 +303,20 @@ SampleCountChannel::sampleBufferSize () const
+ inline const unsigned int&
+ SampleCountChannel::operator() (int x, int y) const
+ {
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ inline const unsigned int&
+ SampleCountChannel::at (int x, int y) const
+ {
+     boundsCheck (x, y);
+-    return _base[y * pixelsPerRow () + x];
++    return _base[static_cast<ptrdiff_t> (y) * pixelsPerRow () + x];
+ }
+ 
+ inline const unsigned int*
+ SampleCountChannel::row (int n) const
+ {
+-    return _base + n * pixelsPerRow ();
++    return _base + static_cast<ptrdiff_t> (n) * pixelsPerRow ();
+ }
+ 
+ OPENEXR_IMF_INTERNAL_NAMESPACE_HEADER_EXIT

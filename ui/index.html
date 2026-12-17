@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Akesis recall</title>
+<meta name="claude:search" content="An interactive replay of a software recall. Twelve sample services hang as inspection tags while scripted agents trace a bad library update, attack each service, repair it and wait for approval. Play, scrub or jump between stages, open any tag for its evidence, and check the signed record. Similar to an agent workspace or incident timeline.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap">
+<style>
+/* Plan: machine-shop enamel ground, inspection tags as the one bold thing, a typeface made for easy reading. */
+:root{--f:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;color-scheme:light dark;--bg:light-dark(#c3d3c8,#17231e);--panel:light-dark(#f7faf7,#22322b);--ink:light-dark(#14211b,#e9f1ec);--soft:light-dark(#45574d,#a9bcb1);--line:light-dark(#a3b7aa,#3a5046);--rail:light-dark(#2b3f35,#8ba497);
+--red:#c9231b;--yellow:#f4c20d;--green:#1c7a45;--white:light-dark(#fff,#dfe8e2);--redtext:light-dark(#a81a13,#ff8f85);--greentext:light-dark(#136136,#7fd6a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--f);overflow-x:clip}
+h1,h2,h3,.c{font-family:var(--f);line-height:1.2;margin:0;font-weight:600}
+p{margin:0}button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+pre{margin:0;overflow-x:auto;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.btn{min-height:44px;padding:8px 18px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.btn.alt{background:none;color:var(--ink)}.btn:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding:18px max(3vw,16px) 0;max-width:1400px;margin:auto}
+.top{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;align-items:baseline}
+.top b{font:700 22px var(--f)}.top span{color:var(--soft);font-size:15px}
+header h1{letter-spacing:-.01em;font-size:clamp(29px,4vw,42px);margin-top:12px}
+#why{max-width:62ch;margin-top:8px;font-size:18px}
+</style>
+<header>
+  <div class="top"><b>Akesis</b><span id="mode"></span></div>
+  <h1 id="title">Loading the recall</h1>
+  <p id="why"></p>
+</header>
+
+<style>
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px max(3vw,16px);border-bottom:2px solid var(--rail);margin-top:8px}
+#bar>div{max-width:1400px;margin:auto;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+#play{min-width:104px}
+#stages{display:flex;flex:1 1 420px;gap:4px}
+#stages button{flex:1;border:0;background:none;padding:6px 2px;min-height:44px;text-align:start;font-size:15px;font-weight:500;color:var(--soft);line-height:1.2}
+#stages i{display:block;height:6px;background:var(--line);border-radius:3px;margin-bottom:6px;overflow:hidden}
+#stages i::before{content:"";display:block;height:100%;width:var(--w,0%);background:var(--ink)}
+#stages .on{color:var(--ink);font-weight:600}
+#now{flex:1 1 100%;font-size:16px;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#live:not([hidden]){display:contents}#live select{min-height:44px;border:2px solid var(--ink);border-radius:6px;background:var(--panel);padding:0 10px}
+@media(max-width:600px){#stages{flex-basis:100%;order:3}#now{order:4;font-size:16px;white-space:normal;height:3.1em}#stages button{font-size:15px}}
+</style>
+<nav id="bar" aria-label="Replay"><div>
+  <button class="btn" id="play">Play</button><button class="btn alt" id="speed" aria-label="Playback speed">1×</button>
+  <span id="live" hidden><select id="agents" aria-label="Agents"><option value="scripted">Scripted agents</option></select></span>
+  <div id="stages"></div><p id="now" aria-live="polite"></p>
+</div></nav>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;padding:22px max(3vw,16px) 48px;max-width:1400px;margin:auto;align-items:start}
+#fleet{position:sticky;top:132px}
+#rack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 12px}
+.tag{--c:var(--white);--t:#14211b;position:relative;border:0;background:none;padding:0;text-align:start;color:var(--t);filter:drop-shadow(0 2px 0 light-dark(#8da395,#0c1511))}
+.tag::before{content:"";position:absolute;left:50%;top:-18px;height:28px;width:2px;background:var(--rail)}
+.tag>span{display:block;height:100%;background:var(--c);clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%,0 18px);padding:30px 11px 10px;min-height:140px;transition:background .25s}
+.tag>span::before{content:"";position:absolute;left:calc(50% - 6px);top:8px;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 3px rgb(0 0 0/.22)}
+.tag b{display:block;font:600 17px/1.2 var(--f);min-height:2.4em;overflow-wrap:break-word}
+.tag em{display:block;font-style:normal;font-weight:500;font-size:15px;line-height:1.25;margin-top:6px;min-height:2.5em}
+.tag u{display:flex;gap:4px;margin-top:8px;text-decoration:none;min-height:20px}
+.tag u i{width:22px;height:22px;border-radius:50%;border:2px solid currentColor;font:600 13px/18px var(--f);text-align:center}
+.tag u i.x{background:#14211b;color:#fff;border-color:#14211b}
+.tag.red{--c:var(--red);--t:#fff}.tag.red u i.x{background:#fff;color:#a81a13;border-color:#fff}.tag.yellow{--c:var(--yellow)}.tag.green{--c:var(--green);--t:#fff}
+.tag.quiet{opacity:.74}.tag.busy>span{animation:swing 1.1s ease-in-out infinite alternate;transform-origin:50% -18px}
+.tag[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:5px;opacity:1}
+@keyframes swing{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+#key{color:var(--soft);font-size:15px;margin-top:16px}
+#score{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:34px;border-bottom:4px solid var(--rail);padding-bottom:10px}
+#score p{font-size:16px}#score b{font:700 30px/1.1 var(--f);margin-inline-end:6px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#fleet{position:static}}
+@media(max-width:600px){#rack{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 8px}.tag>span{padding-inline:8px;min-height:132px}.tag b{font-size:15.5px}.tag em{font-size:14px}#score{display:grid;grid-template-columns:repeat(4,auto);gap:8px}#score b{font-size:28px;display:block}#score p{font-size:15px}}
+</style>
+<main>
+<section id="fleet" aria-label="Services"><div id="score"></div><div id="rack"></div>
+<p id="key">A, B and C are three published attacks. A filled letter got through. Select a tag for its evidence.</p></section>
+
+<style>
+#log h2{font-size:23px;margin:0 0 12px}#log section+section{margin-top:30px}
+.job{background:var(--panel);border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.job>div{display:flex;gap:10px;align-items:center}.job h3{font-size:18px}.job h3 small{font:400 16px var(--f);color:var(--soft)}
+.face{width:30px;height:30px;flex:none}
+.job>p{margin-top:8px}
+.step{display:flex;gap:8px;width:100%;border:0;background:none;padding:5px 0;text-align:start;font-size:16px;line-height:1.45;min-height:34px;align-items:baseline}
+.step:hover{text-decoration:underline}.step svg{width:14px;height:14px;flex:none;transform:translateY(2px)}
+.bad{color:var(--redtext);font-weight:600}.ok{color:var(--greentext);font-weight:600}
+.note{border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--red);color:#fff;font-weight:500}.note.g{background:var(--green)}.note.p{background:var(--panel);color:var(--ink);border:2px solid var(--ink);font-weight:400}
+.ask{background:var(--yellow);color:#14211b;border-radius:8px;padding:18px;margin-bottom:12px}
+.ask h3{font-size:22px}.ask p{margin-top:8px;max-width:56ch}.ask .btn{background:#14211b;color:#fff;border-color:#14211b}.ask .btn.alt{background:none;color:#14211b}
+.ask>div{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.ask input{min-height:44px;border:2px solid #14211b;border-radius:6px;background:#fff;color:#14211b;padding:0 10px;flex:1 1 150px;font-size:16px}
+.swap{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:12px}.swap span{background:rgb(255 255 255/.6);border-radius:6px;padding:10px 12px;font-weight:600}.swap small{display:block;font-size:15px;font-weight:500}
+.lede{font-size:18px;max-width:56ch}
+</style>
+<section id="log" aria-label="Agent activity"></section>
+</main>
+
+<style>
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(560px,100vw);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgb(10 20 15/.5)}
+#sheet{padding:20px max(20px,env(safe-area-inset-right)) 40px 20px}
+#sheet>button{float:inline-end}#sheet h2{font-size:27px;padding-top:6px}#sheet h3{font-size:19px;margin:26px 0 8px}#sheet p+p{margin-top:8px}
+#sheet dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:14px 0 0}#sheet dt{color:var(--soft)}#sheet dd{margin:0;font-weight:500}
+#sheet pre{background:var(--bg);border-radius:6px;padding:12px}
+.hit{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.add{color:var(--greentext)}.del{color:var(--redtext)}
+@media(max-width:600px){dialog{height:86%;margin:auto 0 0;width:100vw;border-radius:14px 14px 0 0}}
+</style>
+<dialog id="panel" aria-label="Evidence"><div id="sheet"></div></dialog>
+
+<script id="run" type="application/json">null</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),plural=(n,w)=>n+' '+w+(n===1?'':'s');
+let ev=JSON.parse($('run').textContent)||[],at=0,playing=false,speed=1,timer,open=null,tampered=false,err='';
+const replay=ev.length>0,AGENT={tracer:'Tracer',challenger:'Challenger',fixer:'Fixer',coordinator:'Coordinator'};
+const STAGES=[['trace','Find'],['check','Attack'],['repair','Repair'],['learn','Learn'],['release','Release']];
+const FACE={tracer:'<circle cx="13" cy="13" r="8"/><path d="m19 19 8 8"/>',challenger:'<path d="M15 2v26M2 15h26M6 6l18 18M24 6 6 24"/>',fixer:'<path d="M8 3v7l4 4-9 9 4 4 9-9 4 4h7l-6-6 6-6h-7z" transform="rotate(8 15 15)"/>',coordinator:'<circle cx="15" cy="6" r="4"/><circle cx="6" cy="24" r="4"/><circle cx="24" cy="24" r="4"/><path d="m13 10-5 10m9-10 5 10"/>'};
+const face=a=>`<svg class="face" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">${FACE[a]}</svg>`;
+const mark=(b,w)=>b?'<svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="2.5"><path d="m2 2 10 10M12 2 2 12"/></svg>':w?'<svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="2.5"><path d="M7 1v8M7 11v2"/></svg>':'<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m1 8 4 4 8-10"/></svg>';
+const LOOK={'':['','Not checked yet'],clear:['quiet','Never had it'],'moved on':['quiet','Had it, already moved on'],watch:['','Older version, needs a ticket'],affected:['yellow','Has 2.2.2'],checking:['yellow busy','Under attack'],exposed:['red','Exposed'],contained:['','Contained by a sandbox'],unreachable:['','Attack can’t reach it'],unused:['','Installed, never used'],'not exposed':['','Not exposed'],unknown:['red','Couldn’t be checked'],repairing:['yellow busy','Being repaired'],'checking repair':['yellow busy','Attacking the repair'],rejected:['red','Repair rejected'],ready:['green','Repair ready'],'needs decision':['yellow','Waiting for its owner'],held:['yellow','Held by its owner'],repaired:['green','Repaired'],stuck:['red','Needs a person']};
+
+function look(n){ // everything on screen comes from the first n events
+  const S={sv:{},jobs:{},items:[],phase:null,now:''},E=ev.slice(0,n);
+  for(const e of E){
+    const v=e.service&&(S.sv[e.service]??={});
+    if(e.type==='open')for(const k in e.catalog)S.sv[k]={...e.catalog[k],name:k,status:''};
+    if(e.type==='phase'){S.phase=e.name;S.items.push({phase:e})}
+    if(e.type==='service'){v.status=e.status;if(['contained','unreachable','unused'].includes(e.status))v.why=e.note}
+    if(e.type==='start'){S.items.push({job:S.jobs[e.job]={...e,lines:[]}});S.now=AGENT[e.agent]+(e.service?' on '+e.service:'')+' is starting'}
+    if(e.type==='say'||e.type==='tool'||e.type==='denied')S.jobs[e.job]?.lines.push(e);
+    if(e.type==='say')S.now=AGENT[e.agent]+(e.service?' on '+e.service:'')+': '+e.text;
+    if(e.type==='tool'){
+      if(e.tool==='versions.scan'&&e.data)for(const k in e.data)S.sv[k].version=e.data[k];
+      if(e.tool==='history.search'&&e.data)for(const h of e.data)S.sv[h.service].took=h;
+      if(e.tool==='attack.run'&&e.data){v.pips=e.data.results;v[e.args.target]=e}
+      if(e.tool==='service.read')v.code=e;if(e.tool==='behavior.compare')v.compare=e;
+      if(e.tool==='branch.change'&&e.data){v.change=e;v.pips=null;v.compare=null}if(e.tool==='tests.run')v.tests=e;if(e.tool==='scan.check')v.scan=e;
+    }
+    if(e.type==='gate'){(v.gates??=[]).push(e);S.items.push({gate:e})}
+    if(['correction','replay','rule','failed'].includes(e.type))S.items.push({[e.type]:e});
+    if(e.type==='waiting'){S.waiting=e;S.items.push({waiting:e})}
+    if(e.type==='decision')(S.done??={})[e.id]=e;
+    if(e.type==='closed'){S.closed=e;S.items.push({closed:e});S.now='Recall closed'}
+  }
+  if(S.waiting&&Object.keys(S.done||{}).length<S.waiting.decisions.length)S.now='Waiting for a person to decide';
+  return S;
+}
+const count=(S,f)=>Object.values(S.sv).filter(f).length;
+const tag=v=>{const [c,w]=LOOK[v.status]||['',v.status];return `<button class="tag ${c}" data-s="${esc(v.name)}" aria-pressed="${open===v.name}"><span><b>${esc(v.name).replace('-','-<wbr>')}</b><em>${esc(w)}</em><u>${(v.pips||[]).map(p=>`<i class="${p.through?'x':''}" title="${esc(p.name)} ${p.through?'got through':'blocked'}">${p.id}</i>`).join('')}</u></span></button>`};
+const step=e=>e.type==='say'?`<p>${esc(e.text)}</p>`:`<button class="step ${e.bad?'bad':''}" data-e="${e.n}">${mark(e.bad,e.warn)}<span>${esc({'catalog.read':'Read the service catalog: ','versions.scan':'Checked installed versions: ','history.search':'Searched commit history: ','service.read':'Read the code: ','attack.run':e.args?.target==='repair'?'Attacked the repair: ':'Ran the attacks: ','behavior.compare':'Compared answers: ','notes.read':'Read shared notes: ','notes.add':'Shared a note: ','versions.list':'Listed releases: ','scan.check':'Asked the scanner: ','branch.change':'Changed a branch: ','tests.run':'Ran the tests: ','rules.propose':'Wrote a new rule: '}[e.tool]||'')}${esc(e.summary||'Not allowed')}</span></button>`;
+
+function ask(d,S){
+  const did=S.done?.[d.id],who=replay?'':`<input id="by-${esc(d.id)}" placeholder="Your name" aria-label="Your name" autocomplete="name">`;
+  const act=did?`<p><b>${did.choice==='approve'?'Approved':'Held'} by ${esc(did.by)}.</b></p>`:`<div>${who}<button class="btn" data-d="${esc(d.id)}" data-c="approve">Approve</button>${replay?'':`<button class="btn alt" data-d="${esc(d.id)}" data-c="hold">Hold</button>`}</div>`;
+  if(d.kind==='rule')return `<div class="ask"><h3>Replace the rule that approved this?</h3><p>The old rule trusted a clean scan and passing tests. The new one also requires attack checks, a behavior comparison, and an owner’s decision when answers change.</p><p><button class="step" data-r="1"><span><u>Read both rules</u></span></button></p>${act}</div>`;
+  const c=d.changes[0],f=x=>esc(x?.pickup??JSON.stringify(x));
+  return `<div class="ask"><h3>${esc(c.sample)} times will move by one hour. Is that okay?</h3><p>The repair is safe, and the new time is correct. But depots or customers may have been working around the old one. The service’s tests don’t cover it, so ${esc(d.owner)} decides.</p><div class="swap"><span><small>Today</small>${f(c.before)}</span><span><small>After the repair</small>${f(c.after)}</span></div>${act}</div>`;
+}
+function item(i,S){
+  if(i.job){const j=i.job;return `<article class="job"><div>${face(j.agent)}<h3>${AGENT[j.agent]} ${j.service?`<small>${esc(j.service)}</small>`:''}</h3></div>${j.lines.map(step).join('')}</article>`}
+  if(i.gate)return i.gate.pass?`<p class="note g">${esc(i.gate.service)}: ${esc(i.gate.version)} passed every check${i.gate.needsOwner?', but an answer changed. Its owner decides.':'.'}</p>`:`<p class="note">Gate rejected ${esc(i.gate.version)} for ${esc(i.gate.service)}: ${esc(i.gate.reasons.join(' and '))}.</p>`;
+  if(i.correction)return `<p class="note">${esc(i.correction.text)}</p>`;
+  if(i.failed)return `<p class="note">The run stopped: ${esc(i.failed.text)}</p>`;
+  if(i.rule)return `<p class="note g">${esc(i.rule.text)}. The recalled version is blocked from now on.</p>`;
+  if(i.replay){const r=i.replay;return `<div class="note p"><h3>Would the new rule have stopped it?</h3><p style="margin-top:6px">With today’s checks, yes. The old rule merges ${esc(r.version)} because the scan is clean. The new rule stops it because ${r.through} of ${r.total} attacks get through. But those attacks weren’t published until November 12, two months after the update was merged, so a recall would still have been needed.</p></div>`}
+  if(i.waiting)return i.waiting.decisions.map(d=>ask(d,S)).join('');
+  if(i.closed){const c=i.closed;return `<div class="job"><h3>${plural(c.repaired,'exposed service')} repaired, ${c.unknown} unaccounted for</h3><p style="margin-top:8px" class="lede">${c.queued} more have the bad version but can’t be attacked through it. They go in the normal queue.</p><p style="margin-top:12px"><button class="btn" data-rec="1">Open the signed record</button></p></div>`}
+  return '';
+}
+function draw(){
+  const S=look(at),o=ev[0],last=ev[at-1];
+  if(!o){$('title').textContent='Ready to run a recall';$('why').textContent='Start one to watch the agents trace a bad update through twelve sample services.'}
+  else{$('title').textContent=o.recall.title+'. Who took it?';$('why').textContent=o.recall.reason;
+    $('mode').textContent=(replay?'Recorded run. ':'Live run. ')+(o.brain.kind==='ai'?'AI agents ('+o.brain.label+')':'Scripted agents, no AI model')+'. Sample company, real library versions and checks.'}
+  const had=count(S,v=>v.version==='2.2.2'),ex=count(S,v=>v.current?.data.through>0),rep=count(S,v=>v.status==='repaired');
+  $('score').innerHTML=[[Object.keys(S.sv).length||12,'services'],[had,'have it'],[ex,'exposed'],[rep,'repaired']].map(([n,w])=>`<p><b>${n}</b>${w}</p>`).join('');
+  $('rack').innerHTML=Object.values(S.sv).map(tag).join('');
+  let h='',k=false;for(const i of S.items){if(i.phase){h+=(k?'</section>':'')+`<section id="p-${i.phase.name}"><h2>${esc(i.phase.title)}</h2>`;k=true}else h+=item(i,S)}
+  const L=$('log'),held=Object.fromEntries([...L.querySelectorAll('input')].map(i=>[i.id,i.value])),foc=document.activeElement?.id;
+  L.innerHTML=(h+(k?'</section>':''))||`<p class="lede">Four kinds of agent work on this recall. The tracer finds every service that took the update. Challengers attack each one. Fixers repair what’s exposed, and challengers attack the repairs too. A coordinator shares what they learn.</p><p class="lede" style="margin-top:12px">Agents gather evidence. Plain rules decide what passes, and a person approves anything that changes how a service behaves.</p>`;
+  for(const i in held)if($(i))$(i).value=held[i];if(foc&&held[foc]!==undefined)$(foc)?.focus();
+  if(err)L.insertAdjacentHTML('afterbegin',`<p class="note" role="alert">${esc(err)}</p>`);
+  $('now').textContent=S.now;
+  $('stages').innerHTML=STAGES.map(([id,w],i)=>{const a=ev.findIndex(e=>e.type==='phase'&&e.name===id),nx=ev.findIndex((e,j)=>j>a&&e.type==='phase'),b=a<0?0:nx<0?ev.length:nx,p=a<0||at<=a?0:Math.min(1,(at-a)/(b-a));return `<button data-g="${a}" class="${S.phase===id?'on':''}" ${a<0?'disabled':''}><i style="--w:${p*100}%"></i>${w}</button>`}).join('');
+  if(replay)$('play').textContent=playing?'Pause':at>=ev.length?'Replay':at>1?'Continue':'Play';
+  return S;
+}
+const waitingAt=()=>{const i=ev.findIndex(e=>e.type==='waiting');return i+1};
+function tick(){
+  clearTimeout(timer);if(!playing)return;
+  if(at>=ev.length||at===waitingAt()){playing=false;draw();(at<ev.length?document.querySelector('.ask'):$('log').lastElementChild?.lastElementChild)?.scrollIntoView({behavior:'smooth',block:'center'});return}
+  at++;draw();follow();
+  const e=ev[at-1],d={say:1300,tool:420,phase:900,gate:e.pass?700:2000,correction:1500,replay:1800,closed:0}[e.type]??110;
+  timer=setTimeout(tick,d/speed);
+}
+function follow(){ // keep the newest activity in view only where the log has its own column
+  if(innerWidth<=900)return;const l=$('log').getBoundingClientRect();if(l.bottom>innerHeight)scrollBy({top:l.bottom-innerHeight+24,behavior:'auto'});
+}
+$('play').onclick=async()=>{
+  if(!replay)return post('/api/run',{agents:$('agents').value});
+  if(at>=ev.length)at=1;
+  if(!playing&&at===waitingAt()){document.querySelector('.ask')?.scrollIntoView({behavior:'smooth',block:'center'});return}
+  playing=!playing;draw();tick()};
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('speed').textContent=speed+'×'};
+$('stages').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;clearTimeout(timer);const g=+b.dataset.g;
+  if(replay){playing=false;const nx=ev.findIndex((x,j)=>j>g&&x.type==='phase');at=nx<0?ev.length:nx;const w=waitingAt();if(w>g&&w<at)at=w;}
+  draw();$('p-'+ev[g].name)?.scrollIntoView({behavior:'smooth',block:'start'})};
+async function post(u,b){err='';try{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)err=(await r.json()).error}catch{err='The Akesis server isn’t answering. Check that it’s still running.'}draw()}
+$('rack').onclick=e=>{const t=e.target.closest('.tag');if(t)show(service(t.dataset.s),t.dataset.s)};
+$('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.e)show(detail(ev[d.e]));else if(d.r)show(rules());else if(d.rec)show(record());
+  else if(d.d){if(!replay)return post('/api/decide',{id:d.d,choice:d.c,by:$('by-'+d.d).value});
+    const i=ev.findIndex(x=>x.type==='decision'&&x.id===d.d);if(i<0)return;
+    const x=ev.splice(i,1)[0];ev.splice(at,0,x);at++; // decisions can be taken in either order
+    const all=ev.find(v=>v.type==='waiting').decisions.every(q=>ev.slice(0,at).some(v=>v.type==='decision'&&v.id===q.id));
+    playing=all;draw();if(all)tick()}};
+function show(html,name=null){open=name;$('sheet').innerHTML='<button class="btn alt" data-x="1">Close</button>'+html;if(!$('panel').open)$('panel').showModal();$('panel').scrollTop=0;draw()}
+$('panel').onclose=()=>{open=null;draw()};
+$('panel').onclick=e=>{if(e.target===$('panel')||e.target.dataset.x)$('panel').close();if(e.target.dataset.v)check();if(e.target.dataset.t){tampered=!tampered;show(record())}};
+const hits=(e,w)=>e?`<h3>${w}</h3>`+(e.data.valid?e.data.results.map(r=>`<div class="hit"><span>${r.id}. ${esc(r.name)}</span><span class="${r.through?'bad':'ok'}">${r.through?'Got through':'Blocked'}</span></div>`).join(''):`<p class="bad">${esc(e.data.reason)}</p>`):'';
+const diff=t=>`<pre>${esc(t).split('\n').filter(l=>!/^(diff|index|---|\+\+\+)/.test(l)).map(l=>l[0]==='+'?`<span class="add">${l}</span>`:l[0]==='-'?`<span class="del">${l}</span>`:l).join('\n')}</pre>`;
+const pair=(a,b)=>`<div class="hit"><span><small>Before</small><br>${esc(typeof a==='string'?a:JSON.stringify(a))}</span></div><div class="hit"><span><small>After</small><br>${esc(typeof b==='string'?b:JSON.stringify(b))}</span></div>`;
+function service(n){
+  const S=look(at),v=S.sv[n],h=v.took,fixed=v.status==='repaired'?v.change?.args.version:v.version;
+  return `<h2>${esc(n)}</h2><p>${esc(LOOK[v.status]?.[1]??v.status)}. ${esc(v.why||'')}</p><dl><dt>Owner</dt><dd>${esc(v.owner)}</dd><dt>Reached by</dt><dd>${{public:'Anyone on the internet',customers:'Signed-in customers',internal:'Internal systems only'}[v.exposure]}</dd>${v.version!==undefined?`<dt>jsonata</dt><dd>${esc(fixed||'Not installed')}</dd>`:''}${h?`<dt>Took 2.2.2</dt><dd>${esc(h.date)}, ${h.rule?`by ${esc(h.agent)} under ${esc(h.rule)}`:'by a person, with no agent record'}</dd><dt>Commit</dt><dd>${esc(h.commit)}</dd>`:''}</dl>`
+  +hits(v.current,'Attacks on 2.2.2')+(v.gates||[]).filter(g=>!g.pass).map(g=>`<h3>Rejected repair: ${esc(g.version)}</h3><p>${esc(g.reasons.join(' and '))}.</p>`).join('')+(v.change?`<h3>${v.status==='repaired'?'Released change':'Change on a branch'}</h3>${diff(v.change.data.diff)}`:'')+hits(v.repair,'Attacks on the repair')
+  +(v.compare?`<h3>Behavior</h3>`+(v.compare.data.changes.length?v.compare.data.changes.map(c=>`<p><b>${esc(c.sample)}</b></p>${pair(c.before.pickup??c.before,c.after.pickup??c.after)}`).join(''):`<p>${plural(v.compare.data.compared,'sample request')} compared. Every answer matched.</p>`):'')
+  +(v.code?`<h3>The service</h3><pre>${esc(v.code.data.source)}</pre>`:v.version===undefined?'<p style="margin-top:16px">Play the recall to collect evidence for this service.</p>':'');
+}
+function detail(e){
+  const body=e.tool==='attack.run'?hits(e,'Results'):e.tool==='branch.change'&&e.data?`<h3>Change</h3>${diff(e.data.diff)}`:e.tool==='service.read'?`<h3>Source</h3><pre>${esc(e.data.source)}</pre>`:e.tool==='rules.propose'?rules(true):`<h3>Result</h3><pre>${esc(JSON.stringify(e.data,null,2))}</pre>`;
+  return `<h2>${esc(e.summary)}</h2><dl><dt>Agent</dt><dd>${AGENT[e.agent]}</dd>${e.service?`<dt>Service</dt><dd>${esc(e.service)}</dd>`:''}<dt>Tool</dt><dd>${esc(e.tool)}</dd><dt>Took</dt><dd>${e.ms} ms</dd><dt>Evidence hash</dt><dd><code>${esc(e.hash)}</code></dd></dl>${body}`;
+}
+function rules(inner){const d=ev.findLast(e=>e.tool==='rules.propose').data;return (inner?'':'<h2>The rule agents follow</h2>')+`<h3>Before</h3><pre style="white-space:pre-wrap">${esc(d.before)}</pre><h3>Proposed</h3><pre style="white-space:pre-wrap">${esc(d.after)}</pre>`}
+const signed=()=>{const r=structuredClone(ev.find(e=>e.type==='closed').record);if(tampered)r.record.services.find(s=>s.before.attacksThrough).before.attacksThrough=0;return r};
+function record(){const r=signed();return `<h2>Signed record</h2><p>What was found, what changed, which checks ran and who approved it. The signature is from a local demo key.</p><p style="margin-top:14px"><button class="btn" data-v="1">Check the signature</button> <button class="btn alt" data-t="1">${tampered?'Undo the edit':'Secretly edit it'}</button></p><p id="sig" role="status" style="margin-top:12px;font-weight:600">${tampered?'One number was changed: an attack count is now 0.':''}</p><h3>Record</h3><pre>${esc(JSON.stringify(r.record,null,2))}</pre>`}
+const canon=v=>Array.isArray(v)?'['+v.map(canon)+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k]))+'}':JSON.stringify(v);
+async function check(){const r=signed(),b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt()),out=$('sig');
+  try{const k=await crypto.subtle.importKey('spki',b(r.publicKey.replace(/-----[^-]+-----|\s/g,'')),{name:'Ed25519'},false,['verify']);const ok=await crypto.subtle.verify('Ed25519',k,b(r.signature),new TextEncoder().encode(canon(r.record)));out.textContent=ok?'Valid. Nothing has changed since it was signed.':'Not valid. This record was changed after it was signed.';out.className=ok?'ok':'bad'}
+  catch{out.textContent='This browser can’t check this type of signature. Use: akesis verify record.json'}}
+if(replay){at=1;draw()}else{
+  $('live').hidden=false;$('speed').hidden=true;$('play').textContent='Start recall';
+  const s=new EventSource('/api/events');
+  s.addEventListener('hello',e=>{const d=JSON.parse(e.data);ev=d.events;at=ev.length;if(d.ai&&$('agents').length<2)$('agents').insertAdjacentHTML('beforeend','<option value="claude">AI agents</option>');draw()});
+  s.addEventListener('reset',()=>{ev=[];at=0;draw()});
+  s.onmessage=e=>{ev.push(JSON.parse(e.data));at=ev.length;draw()};
+  s.onerror=()=>{$('now').textContent='Lost the connection. Trying again.'};draw()}
+}
+</script></body></html>
