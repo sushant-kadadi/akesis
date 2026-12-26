@@ -59,6 +59,9 @@ jobs:
     needs: [cases, run]
     if: always() && needs.cases.result == 'success'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # to save results on their own branch. No AI and no code under test runs in this job
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -68,6 +71,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
           set -o pipefail
-          { echo '```'; node bench/bench.mjs score; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          node bench/bench.mjs score | tee "$RUNNER_TEMP/score.txt"
+          { echo '```'; cat "$RUNNER_TEMP/score.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: benchmark-result, path: bench/runs/ }
+      - run: bash bench/publish.sh "$RUNNER_TEMP/score.txt"
+        env: { GH_TOKEN: "${{ github.token }}" }

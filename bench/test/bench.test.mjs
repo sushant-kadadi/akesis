@@ -92,3 +92,16 @@ test("results from earlier workflow runs come back, newest first, and a failed l
   const r = await sh(restore, env); assert.equal(r.code, 0, r.text); assert.deepEqual((await fs.readdir(out)).sort(), ["nltk.akesis.1.json", "nltk.one.1.json"]); assert.equal(await fs.readFile(path.join(out, "nltk.one.1.json"), "utf8"), "new\n");
   assert.notEqual((await sh(restore, { ...env, BROKEN: "1" })).code, 0); await fs.rm(d, { recursive: true });
 });
+test("results are saved on their own branch, added to, and never started over by mistake", async () => {
+  const d = await fs.mkdtemp(path.join(os.tmpdir(), "publish-")), runs = path.join(d, "runs"), remote = path.join(d, "remote.git"), score = path.join(d, "score.txt"); await fs.mkdir(runs);
+  const sh = (cmd, env) => new Promise((f) => execFile("bash", ["-c", cmd], { cwd: d, env: { ...process.env, BENCH_RUNS: runs, RESULTS_REMOTE: remote, GH_TOKEN: "stand-in-token", ...env } }, (e, o, r) => f({ code: e?.code ?? 0, text: o + r })));
+  const publish = `bash ${path.join(bench, "publish.sh")} score.txt`, show = (what) => sh(`git -C remote.git ${what}`);
+  await sh("git init -q --bare remote.git && git clone -q remote.git seed && cd seed && git checkout -q -b main && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m one && git push -q origin main"); const main = (await show("rev-parse main")).text;
+  await fs.writeFile(score, "first score\n"); await fs.writeFile(path.join(runs, "nltk.one.1.json"), "{}"); await fs.writeFile(path.join(runs, "verify.json"), "[]");
+  let r = await sh(publish); assert.equal(r.code, 0, r.text); assert.match(r.text, /Saved 1 attempts/); assert.deepEqual((await show("ls-tree -r --name-only benchmark-results")).text.trim().split("\n"), ["README.md", "runs/nltk.one.1.json"]);
+  assert.match((await sh(publish)).text, /Nothing new/);
+  await fs.rm(path.join(runs, "nltk.one.1.json")); await fs.writeFile(path.join(runs, "nltk.akesis.1.json"), "{}"); await fs.writeFile(score, "second score\n"); r = await sh(publish); assert.equal(r.code, 0, r.text);
+  assert.deepEqual((await show("ls-tree -r --name-only benchmark-results")).text.trim().split("\n"), ["README.md", "runs/nltk.akesis.1.json", "runs/nltk.one.1.json"], "earlier attempts stay"); assert.match((await show("show benchmark-results:README.md")).text, /second score/); assert.equal((await show("rev-list --count benchmark-results")).text.trim(), "2");
+  assert.equal((await show("rev-parse main")).text, main, "the main branch is untouched"); assert.doesNotMatch((await show("log -p benchmark-results")).text, /stand-in-token/);
+  assert.notEqual((await sh(publish, { RESULTS_REMOTE: path.join(d, "missing.git") })).code, 0); await fs.rm(d, { recursive: true });
+});

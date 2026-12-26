@@ -38,7 +38,7 @@ node --test bench/test/bench.test.mjs                 # plumbing, with a stand-i
 
 A stopped run picks up where it left off. Every attempt is saved in `bench/runs/` with its change, cost and check results.
 
-Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "Benchmark" and select Run workflow. As it opens, the form is set to a trial on one case. Type `all` for every case. Earlier results are picked up by themselves, so raising the rounds from 1 to 3 only pays for rounds 2 and 3. GitHub normally deletes results after 90 days.
+Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "Benchmark" and select Run workflow. As it opens, the form is set to a trial on one case. Type `all` for every case. Earlier results are picked up by themselves, so raising the rounds from 1 to 3 only pays for rounds 2 and 3. GitHub normally deletes the stored results after 90 days. A copy of the score and every attempt is kept on the `benchmark-results` branch.
 
 ## How the checks were proved
 
