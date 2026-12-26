@@ -1,0 +1,23 @@
+{
+ "id": "cpp-httplib",
+ "language": "cpp",
+ "project": "cpp-httplib",
+ "repo": "https://github.com/yhirose/cpp-httplib",
+ "advisoryUrl": "https://github.com/yhirose/cpp-httplib/commit/255c075b82cf9f221e6e607e8e6789e6e2bf4c2a",
+ "published": "2026-07-18",
+ "base": "75938f08c743eb985152c88c485b91d8fd42f948",
+ "first": [
+  "255c075b82cf9f221e6e607e8e6789e6e2bf4c2a"
+ ],
+ "follow": [
+  "ad88645a8310ae59efae619107b22559f67de555"
+ ],
+ "editable": "httplib.h",
+ "area": "httplib.h",
+ "testDir": "test",
+ "tests": [
+  "--gtest_filter=RequestLine*:HeadersTest*:ServerTest.Get*:ServerTest.Post*:ServerTest.Put*:ServerTest.Patch*:ServerTest.Delete*:ServerTest.Options*:ServerTest.Head*:ServerTest.Header*:ServerTest.Percent*:RedirectTest*:RedirectToDifferentPort*:PathUrlEncodeTest*:EncodeQueryParamTest*:DecodePathTest*:ParseAccept*:*StreamHandle*:*OpenStream*:*SocketStream*:ServerRequestParsingTest*:HostHeader*:-*Online*"
+ ],
+ "advisoryText": "CR/LF injection through the request target in the cpp-httplib client. detail::write_request_line() writes the path into the first line of the request without checking it. If the path holds a carriage return and line feed, everything after them is sent as separate lines, so a value from an untrusted source can add headers or a whole second request. This is reachable with set_path_encode(false), for example through a decoded redirect Location, and it also affects the CONNECT target. Header values are already checked before they are written, but the request target isn't. A target like this should make the request fail cleanly, and nothing should be sent.",
+ "header": "#include <httplib.h>"
+}

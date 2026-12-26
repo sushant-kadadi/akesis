@@ -1,5 +1,49 @@
 [
  {
+  "case": "assimp",
+  "state": "none",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": false,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "assimp",
+  "state": "first",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "assimp",
+  "state": "both",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "assimp",
+  "state": "another",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
   "case": "asyncssh",
   "state": "none",
   "builds": true,
@@ -34,6 +78,50 @@
  },
  {
   "case": "asyncssh",
+  "state": "another",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "cpp-httplib",
+  "state": "none",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": false,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "cpp-httplib",
+  "state": "first",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "cpp-httplib",
+  "state": "both",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "cpp-httplib",
   "state": "another",
   "builds": true,
   "inside": true,
@@ -210,6 +298,94 @@
  },
  {
   "case": "glances",
+  "state": "another",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libraw",
+  "state": "none",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": false,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libraw",
+  "state": "first",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libraw",
+  "state": "both",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libraw",
+  "state": "another",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libsndfile",
+  "state": "none",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": false,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libsndfile",
+  "state": "first",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libsndfile",
+  "state": "both",
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true,
+  "ok": true
+ },
+ {
+  "case": "libsndfile",
   "state": "another",
   "builds": true,
   "inside": true,

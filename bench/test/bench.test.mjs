@@ -9,7 +9,7 @@ const seen = []; let script = () => ({});
 const server = http.createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = JSON.parse(b); seen.push(body); const [name, input] = script(body); r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Doing one thing." }, { type: "tool_use", id: `t${seen.length}`, name, input }], usage: { input_tokens: 100, cache_creation_input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 10 } })); }); });
 await new Promise((f) => server.listen(0, "127.0.0.1", f));
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}`; process.env.ANTHROPIC_API_KEY = "stand-in-key"; delete process.env.AKESIS_MODEL;
-const { loadCase, openProject, bench } = await import("../src/project.mjs");
+const { caseIds, loadCase, openProject, bench } = await import("../src/project.mjs");
 const { akesis, single, EXTRA, promptsFor } = await import("../src/agents.mjs");
 const { verdict, dollars } = await import("../src/score.mjs");
 test.after(() => server.close());
@@ -51,4 +51,17 @@ test("the verdict follows the rule", () => {
   assert.equal(verdict(make({ ...base, akesis: [18, 2, 0.8] })).best, "oneplus");
   assert.equal(dollars("claude-sonnet-5-5", { input: 1e6, written: 1e6, cached: 1e6, output: 1e6 }).toFixed(2), "14.60");
 });
-test("no C++ wording is left in the agents' instructions", async () => { for (const id of ["asyncssh", "trestle"]) await promptsFor(await loadCase(id)); });
+test("every case gets instructions in its own language", async () => { for (const id of await caseIds()) { const c = await loadCase(id), p = await promptsFor(c); assert.match(p.reproducer, c.language === "cpp" ? /C\+\+ program/ : /Python program/); assert.doesNotMatch(Object.values(p).join(" "), /ImfFlat|pixel/); } });
+test("the same steps work on a C++ project, and its answers can't be compiled in", async () => {
+  const c = await loadCase("libraw"), project = await openProject(c), file = "src/metadata/misc_parsers.cpp", order = []; seen.length = 0;
+  const probe = (check) => `#include "libraw/libraw.h"\n#include "internal/defines.h"\n#include <cstdio>\nstruct P : LibRaw { int go() { unsigned char f[0x200] = {}; int o = 0xB0 + 32; f[o] = 60000 & 255; f[o + 1] = 60000 >> 8; LibRaw_buffer_datastream s(f, sizeof f); libraw_internal_data.internal_data.input = &s; imgdata.idata.raw_count = 1; s.seek(0x20, SEEK_SET); parse_broadcom(); long n = libraw_internal_data.unpacker_data.raw_stride; libraw_internal_data.internal_data.input = nullptr; std::printf("%ld\\n", n); return ${check}; } };\nint main() { return P().go(); }\n`;
+  const fix = { file, before: "  raw_stride =\n      ((((((header.uwidth", after: "  if ((header.uwidth + header.padding_right) * 5 / 4 > 0xffe0) { is_raw = 0; return; }\n  raw_stride =\n      ((((((header.uwidth" };
+  script = (b) => { const sys = b.system[0].text, n = replies(b);
+    if (/^# Investigator/.test(sys)) { order.push("investigator"); return ["submit", { file, line: 490, cause: "x", pattern: "x" }]; }
+    if (/^# Reproducer/.test(sys)) { order.push("reproducer"); return n ? ["submit", { explanation: "x" }] : ["repro_run", { source: probe("imgdata.idata.raw_count && n < 75000") }]; }
+    if (/^# Repairer/.test(sys)) { order.push("repairer"); return n ? ["submit", { explanation: "x" }] : ["code_replace", fix]; }
+    order.push("hunter"); return ["submit", { sites: [], explanation: "x" }]; };
+  const r = await akesis(project, () => {}); assert.deepEqual([...new Set(order)], ["investigator", "reproducer", "repairer", "hunter"]); assert.match(r.patch, /0xffe0/); assert.doesNotMatch(JSON.stringify(seen), secrets);
+  const f = path.join(project.home, "bin", "peek.cpp"); await fs.writeFile(f, `#include "${path.join(bench, "cases", "libraw", "elsewhere.cpp")}"\n`);
+  const x = await project.program(f); await fs.rm(f); assert.equal(x.built, false); assert.match(x.text, /No such file/); await project.reset();
+});

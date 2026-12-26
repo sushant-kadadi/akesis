@@ -32,6 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update -q && sudo apt-get install -yq cmake ninja-build g++
       # Ubuntu blocks this by default. The benchmark needs it to cut off the network for code under test.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: node bench/bench.mjs verify --case "$CASE"

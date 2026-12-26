@@ -2,9 +2,16 @@
 
 `RULE.md` says who competes, what counts as a clean fix and what counts as a win. It was written before any case was collected.
 
-Eight real Python projects. In each one a published security fix missed something, and a second advisory followed.
+Twelve real projects: eight in Python, four in C and C++. In each one the first fix for a security problem missed something, and a second fix followed.
 
-| Case | First advisory | What the first fix missed |
+| C and C++ | First report | What the first fix missed |
+|---|---|---|
+| assimp | Bad positions in an X3D file write outside an array | The same write when each face has one color |
+| cpp-httplib | A line break in the address adds a header to a request | A line break in the method does the same |
+| libraw | A very wide image overflows the row length in one Raspberry Pi parser | The other Raspberry Pi parser |
+| libsndfile | A huge sample rate overflows the header arithmetic | Two more encodings |
+
+| Python | First report | What the first fix missed |
 |---|---|---|
 | asyncssh | A login name with `../` picks the key file | `~` and `${VAR}` in the name do the same |
 | django-cms | Staff without permission can open the structure page | The preview and edit pages |
@@ -17,13 +24,13 @@ Eight real Python projects. In each one a published security fix missed somethin
 
 ## Run it
 
-Needs Linux, Node 22.21 or newer, git, curl and [uv](https://docs.astral.sh/uv/).
+Needs Linux, Node 22.21 or newer, git, curl and [uv](https://docs.astral.sh/uv/). For the C and C++ cases: `sudo apt install cmake ninja-build g++`.
 
 ```bash
 node bench/bench.mjs verify                          # proves the checks, no AI
 export ANTHROPIC_API_KEY=...                          # stays on this computer
 node bench/bench.mjs run --runs 1 --case nltk         # try one case first
-node bench/bench.mjs run                              # everything: 8 cases, 3 runs each
+node bench/bench.mjs run                              # everything: 12 cases, 3 runs each
 node bench/bench.mjs score
 node --test bench/test/bench.test.mjs                 # plumbing, with a stand-in model
 ```
@@ -38,7 +45,8 @@ Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Action
 
 ## Know before you trust a result
 
-- Eight cases is a small test. If Akesis were truly no better than its rivals, this rule would call it a winner less than 1 time in 100. If it were truly 30 points better, the rule would only notice about 6 times in 10. (Simulated, 20,000 rounds.) A loss doesn't rule out a smaller edge.
+- Twelve cases is a small test. If Akesis were truly no better than its rivals, this rule would call it a winner less than 1 time in 100. If it were truly 30 points better, the rule would only notice about 6 times in 10. At 40 points it would notice about 9 times in 10. (Simulated, 12,000 rounds.) A loss doesn't rule out a smaller edge.
+- Four C and C++ cases are too few for a verdict on that language alone.
 - The models may have seen the real fixes in training. That could raise every AI score, so trust the gap more than the level.
-- The hidden checks were written for this benchmark, using the projects' own regression tests as a guide. They use harmless values. The advisories are read from GitHub's public database when a case is set up, so no attack code is stored here.
+- The hidden checks were written for this benchmark, using the projects' own regression tests as a guide. They use harmless values. The Python advisories are read from GitHub's public database when a case is set up, so no attack code is stored here. The C and C++ reports were written for this benchmark from the first fix's own description.
 - Code under test runs with no internet, and can't see the answers, earlier results or your key. It isn't a full sandbox, so use a throwaway machine.

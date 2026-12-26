@@ -60,6 +60,9 @@ if (cmd === "verify") { // proves the checks before anyone is tested
   const pct = (x) => `${Math.round(100 * x)}%`, w = [34, 9, 7, 9, 10, 7, 8, 10];
   console.log(row(["Contestant", "Attempts", "Clean", "Reported", "Elsewhere", "Broke", "Gave up", "$ per clean"], w));
   for (const [a, x] of Object.entries(s)) console.log(row([arms[a], x.attempts, x.attempts ? pct(x.cleanShare) : "-", pct(x.reported), pct(x.elsewhere), pct(x.broke), x.nothing, x.perClean === null ? "-" : x.perClean.toFixed(2)], w));
+  // For information. The verdict uses every case.
+  const lang = {}; for (const id of await caseIds()) lang[id] = (await loadCase(id)).language === "cpp" ? "C/C++" : "Python";
+  for (const l of ["C/C++", "Python"]) { const t = summary(all.filter((x) => lang[x.case] === l)); console.log(`\n${l} only: ${Object.entries(t).map(([a, x]) => `${arms[a]} ${x.attempts ? pct(x.cleanShare) : "-"}`).join(", ")}`); }
   if (missing.length) console.log(`\nNo verdict yet: ${missing.length} attempts are missing.`);
   else { const v = verdict(all); console.log(`\nBest rival: ${arms[v.best]}`); for (const t of v.tests) console.log(`${t.pass ? "pass" : "FAIL"}  ${t.name}: ${t.text}`); console.log(v.win ? "\nAkesis wins." : "\nAkesis doesn't win."); await fs.writeFile(path.join(runsDir, "verdict.json"), JSON.stringify({ summary: s, ...v }, null, 1)); }
 } else console.log("node bench/bench.mjs verify | run [--runs 3] [--case ID] [--arm ARM] | score");

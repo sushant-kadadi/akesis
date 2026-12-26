@@ -1,0 +1,115 @@
+diff --git a/code/AssetLib/X3D/X3DGeoHelper.cpp b/code/AssetLib/X3D/X3DGeoHelper.cpp
+index b90956d..6eef1c3 100644
+--- a/code/AssetLib/X3D/X3DGeoHelper.cpp
++++ b/code/AssetLib/X3D/X3DGeoHelper.cpp
+@@ -239,7 +239,19 @@ mg_m_err:
+     pFaces.clear();
+ }
+ 
++// Every position in a face must belong to a vertex. Check them all before anything is written.
++static void requireValidFaces(const aiMesh &mesh) {
++    for (unsigned int f = 0; f < mesh.mNumFaces; ++f) {
++        for (unsigned int i = 0; i < mesh.mFaces[f].mNumIndices; ++i) {
++            if (mesh.mFaces[f].mIndices[i] >= mesh.mNumVertices) {
++                throw DeadlyImportError("X3D: a face refers to a vertex that does not exist.");
++            }
++        }
++    }
++}
++
+ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::list<aiColor3D> &pColors, const bool pColorPerVertex) {
++    requireValidFaces(pMesh);
+     std::list<aiColor4D> tcol;
+ 
+     // create RGBA array from RGB.
+@@ -251,6 +263,7 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::list<aiColor3D> &pColors,
+ }
+ 
+ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::list<aiColor4D> &pColors, const bool pColorPerVertex) {
++    requireValidFaces(pMesh);
+     std::list<aiColor4D>::const_iterator col_it = pColors.begin();
+ 
+     if (pColorPerVertex) {
+@@ -285,6 +298,7 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::list<aiColor4D> &pColors,
+ 
+ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &pCoordIdx, const std::vector<int32_t> &pColorIdx,
+         const std::list<aiColor3D> &pColors, const bool pColorPerVertex) {
++    requireValidFaces(pMesh);
+     std::list<aiColor4D> tcol;
+ 
+     // create RGBA array from RGB.
+@@ -298,6 +312,7 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &pCoordId
+ 
+ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &coordIdx, const std::vector<int32_t> &colorIdx,
+         const std::list<aiColor4D> &colors, bool pColorPerVertex) {
++    requireValidFaces(pMesh);
+     std::vector<aiColor4D> col_tgt_arr;
+     std::list<aiColor4D> col_tgt_list;
+     std::vector<aiColor4D> col_arr_copy;
+@@ -325,14 +340,14 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &coordIdx
+                 if (*colidx_it == (-1)) {
+                     continue; // skip faces delimiter
+                 }
+-                if ((unsigned int)(*coordidx_it) > pMesh.mNumVertices) {
++                if ((unsigned int)(*coordidx_it) >= pMesh.mNumVertices) {
+                     throw DeadlyImportError("MeshGeometry_AddColor2. Coordinate idx is out of range.");
+                 }
+                 if ((unsigned int)*colidx_it > pMesh.mNumVertices) {
+                     throw DeadlyImportError("MeshGeometry_AddColor2. Color idx is out of range.");
+                 }
+ 
+-                col_tgt_arr[*coordidx_it] = col_arr_copy[*colidx_it];
++                col_tgt_arr[*coordidx_it] = col_arr_copy.at(*colidx_it);
+             }
+         } // if(pColorIdx.size() > 0)
+         else {
+@@ -363,7 +378,7 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &coordIdx
+             for (size_t fi = 0; fi < pMesh.mNumFaces; fi++) {
+                 if ((unsigned int)*colidx_it > pMesh.mNumFaces) throw DeadlyImportError("MeshGeometry_AddColor2. Face idx is out of range.");
+ 
+-                col_tgt_arr[fi] = col_arr_copy[*colidx_it++];
++                col_tgt_arr[fi] = col_arr_copy.at(*colidx_it++);
+             }
+         } // if(pColorIdx.size() > 0)
+         else {
+@@ -390,6 +405,7 @@ void X3DGeoHelper::add_color(aiMesh &pMesh, const std::vector<int32_t> &coordIdx
+ 
+ void X3DGeoHelper::add_normal(aiMesh &pMesh, const std::vector<int32_t> &pCoordIdx, const std::vector<int32_t> &pNormalIdx,
+         const std::list<aiVector3D> &pNormals, const bool pNormalPerVertex) {
++    requireValidFaces(pMesh);
+     std::vector<size_t> tind;
+     std::vector<aiVector3D> norm_arr_copy;
+ 
+@@ -449,7 +465,7 @@ void X3DGeoHelper::add_normal(aiMesh &pMesh, const std::vector<int32_t> &pCoordI
+         for (size_t fi = 0; fi < pMesh.mNumFaces; fi++) {
+             aiVector3D tnorm;
+ 
+-            tnorm = norm_arr_copy[tind[fi]];
++            tnorm = norm_arr_copy.at(tind[fi]);
+             for (size_t vi = 0, vi_e = pMesh.mFaces[fi].mNumIndices; vi < vi_e; vi++)
+                 pMesh.mNormals[pMesh.mFaces[fi].mIndices[vi]] = tnorm;
+         }
+@@ -457,6 +473,7 @@ void X3DGeoHelper::add_normal(aiMesh &pMesh, const std::vector<int32_t> &pCoordI
+ }
+ 
+ void X3DGeoHelper::add_normal(aiMesh &pMesh, const std::list<aiVector3D> &pNormals, const bool pNormalPerVertex) {
++    requireValidFaces(pMesh);
+     std::list<aiVector3D>::const_iterator norm_it = pNormals.begin();
+ 
+     if (pNormalPerVertex) {
+@@ -484,6 +501,7 @@ void X3DGeoHelper::add_normal(aiMesh &pMesh, const std::list<aiVector3D> &pNorma
+ 
+ void X3DGeoHelper::add_tex_coord(aiMesh &pMesh, const std::vector<int32_t> &pCoordIdx, const std::vector<int32_t> &pTexCoordIdx,
+         const std::list<aiVector2D> &pTexCoords) {
++    requireValidFaces(pMesh);
+     std::vector<aiVector3D> texcoord_arr_copy;
+     std::vector<aiFace> faces;
+     unsigned int prim_type;
+@@ -522,6 +540,7 @@ void X3DGeoHelper::add_tex_coord(aiMesh &pMesh, const std::vector<int32_t> &pCoo
+ }
+ 
+ void X3DGeoHelper::add_tex_coord(aiMesh &pMesh, const std::list<aiVector2D> &pTexCoords) {
++    requireValidFaces(pMesh);
+     std::vector<aiVector3D> tc_arr_copy;
+ 
+     if (pTexCoords.size() != pMesh.mNumVertices) {
