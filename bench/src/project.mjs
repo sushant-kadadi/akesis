@@ -10,7 +10,7 @@ import { cpp } from "./cpp.mjs";
 
 export const bench = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const work = path.join(bench, "workspace"), casesDir = path.join(bench, "cases");
-export const runsDir = path.join(bench, "runs");
+export const runsDir = path.resolve(process.env.BENCH_RUNS || path.join(bench, "runs"));
 export const caseIds = async () => (await fs.readdir(casesDir)).sort();
 export const loadCase = async (id) => { if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Unknown case"); return { ...JSON.parse(await fs.readFile(path.join(casesDir, id, "case.json"), "utf8")), suites: ["the project's tests"], dir: path.join(casesDir, id) }; };
 const isTest = (f) => /(^|\/)(tests?|testing)(\/|$)|(^|\/)test_|_test\.py$|conftest\.py$/.test(f);

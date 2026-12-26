@@ -29,15 +29,16 @@ Needs Linux, Node 22.21 or newer, git, curl and [uv](https://docs.astral.sh/uv/)
 ```bash
 node bench/bench.mjs verify                          # proves the checks, no AI
 export ANTHROPIC_API_KEY=...                          # stays on this computer
-node bench/bench.mjs run --runs 1 --case nltk         # try one case first
-node bench/bench.mjs run                              # everything: 12 cases, 3 runs each
+node bench/bench.mjs run --rounds 1 --case nltk       # try one case first
+node bench/bench.mjs run --rounds 1                   # one round of all 12 cases
+node bench/bench.mjs run --rounds 3                   # the rest, for a verdict
 node bench/bench.mjs score
 node --test bench/test/bench.test.mjs                 # plumbing, with a stand-in model
 ```
 
 A stopped run picks up where it left off. Every attempt is saved in `bench/runs/` with its change, cost and check results.
 
-Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "Benchmark" and select Run workflow.
+Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "Benchmark" and select Run workflow. As it opens, the form is set to a trial on one case. Type `all` for every case. Earlier results are picked up by themselves, so raising the rounds from 1 to 3 only pays for rounds 2 and 3. GitHub normally deletes results after 90 days.
 
 ## How the checks were proved
 

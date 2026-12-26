@@ -54,3 +54,11 @@ Added later on 25 December 2026, still before any AI contestant ran. The rule ab
 - **Wording.** Akesis's instructions were written for OpenEXR, an image library. For other C++ projects only the parts about pixels and image headers change.
 - **Split by language.** The score also shows C/C++ and Python separately, for information only. Four cases are too few for a verdict on C++ alone.
 
+# Running in rounds
+
+Added on 26 December 2026, before any AI contestant ran.
+
+- A round is one attempt by each AI contestant on every case. The verdict always needs all three rounds.
+- Rounds can be run on different days. Attempts only count together if the case, the checks, the agents and the model are all the same. If any of those change, that case's earlier attempts are left out and run again.
+- An attempt that finished is never repeated, so nobody can roll again for a better result.
+- It's fine to stop after round one if Akesis isn't ahead. That counts as a loss. One good round isn't a win.

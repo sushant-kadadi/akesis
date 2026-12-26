@@ -2,10 +2,18 @@ name: Benchmark
 on:
   workflow_dispatch:
     inputs:
-      runs: { description: "Runs per case (the rule needs 3)", default: "3" }
-      cases: { description: "Cases, separated by commas. Leave empty for all", default: "" }
+      cases:
+        description: "Cases, separated by commas, or all"
+        default: "nltk"
+      rounds:
+        description: "Rounds in total, counting earlier ones"
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
 permissions:
   contents: read
+  actions: read # to pick up results from earlier runs
+concurrency: benchmark # two at once would pay for the same attempts twice
 jobs:
   cases:
     runs-on: ubuntu-24.04
@@ -16,8 +24,11 @@ jobs:
       - id: l
         env: { CASES: "${{ inputs.cases }}" }
         run: |
-          if [ -n "$CASES" ]; then list=$(jq -cn --arg c "$CASES" '$c | split(",") | map(gsub(" "; ""))'); else list=$(ls bench/cases | jq -Rnc '[inputs]'); fi
-          echo "list=$list" >> "$GITHUB_OUTPUT"
+          names=$(echo "$CASES" | tr -d ' ' | tr ',' '\n' | sed '/^$/d')
+          if [ "$names" = "all" ]; then names=$(ls bench/cases); fi
+          for n in $names; do [[ "$n" =~ ^[a-z0-9-]+$ && -d "bench/cases/$n" ]] || { echo "::error::There is no case called $n"; exit 1; }; done
+          [ -n "$names" ] || { echo "::error::Name a case, or type all"; exit 1; }
+          echo "list=$(echo "$names" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
   run:
     needs: cases
     runs-on: ubuntu-24.04
@@ -25,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { case: "${{ fromJSON(needs.cases.outputs.list) }}" }
-    env: { CASE: "${{ matrix.case }}", RUNS: "${{ inputs.runs }}" }
+    env: { CASE: "${{ matrix.case }}", ROUNDS: "${{ inputs.rounds }}" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -35,25 +46,28 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq cmake ninja-build g++
       # Ubuntu blocks this by default. The benchmark needs it to cut off the network for code under test.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: bash bench/restore.sh "$CASE"
+        env: { GH_TOKEN: "${{ github.token }}" }
       - run: node bench/bench.mjs verify --case "$CASE"
-      - run: node bench/bench.mjs run --case "$CASE" --runs "$RUNS"
+      - run: node bench/bench.mjs run --case "$CASE" --rounds "$ROUNDS"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "runs-${{ matrix.case }}", path: bench/runs/ }
+        with: { name: "runs-${{ matrix.case }}", path: "bench/runs/${{ matrix.case }}.*.json", if-no-files-found: ignore }
   score:
-    needs: run
-    if: always()
+    needs: [cases, run]
+    if: always() && needs.cases.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - uses: actions/download-artifact@v4
-        with: { path: bench/runs, merge-multiple: true }
-      - env: { RUNS: "${{ inputs.runs }}" }
-        run: node bench/bench.mjs score --runs "$RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bash bench/restore.sh $(ls bench/cases)
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          set -o pipefail
+          { echo '```'; node bench/bench.mjs score; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: benchmark-result, path: bench/runs/ }

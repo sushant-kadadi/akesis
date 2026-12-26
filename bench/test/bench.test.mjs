@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
+import { execFile } from "node:child_process";
 
 const seen = []; let script = () => ({});
 const server = http.createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = JSON.parse(b); seen.push(body); const [name, input] = script(body); r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Doing one thing." }, { type: "tool_use", id: `t${seen.length}`, name, input }], usage: { input_tokens: 100, cache_creation_input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 10 } })); }); });
@@ -64,4 +66,29 @@ test("the same steps work on a C++ project, and its answers can't be compiled in
   const r = await akesis(project, () => {}); assert.deepEqual([...new Set(order)], ["investigator", "reproducer", "repairer", "hunter"]); assert.match(r.patch, /0xffe0/); assert.doesNotMatch(JSON.stringify(seen), secrets);
   const f = path.join(project.home, "bin", "peek.cpp"); await fs.writeFile(f, `#include "${path.join(bench, "cases", "libraw", "elsewhere.cpp")}"\n`);
   const x = await project.program(f); await fs.rm(f); assert.equal(x.built, false); assert.match(x.text, /No such file/); await project.reset();
+});
+
+test("rounds add up: finished attempts are kept, and a changed attempt runs again", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rounds-")), env = { ...process.env, BENCH_RUNS: dir };
+  const cli = (...a) => new Promise((ok, no) => execFile(process.execPath, [path.join(bench, "bench.mjs"), ...a], { env }, (e, out, err) => e ? no(new Error(err || out)) : ok(out)));
+  script = (b) => { const n = replies(b); return n < 2 ? ["code_replace", edits[n]] : ["submit", { explanation: "x" }]; };
+  const go = (n) => cli("run", "--case", "nltk", "--arm", "dependabot,one", "--rounds", String(n)), files = async () => (await fs.readdir(dir)).filter((f) => f.startsWith("nltk.")).sort();
+  await go(1); assert.deepEqual(await files(), ["nltk.dependabot.1.json", "nltk.one.1.json"]);
+  const first = await fs.readFile(path.join(dir, "nltk.one.1.json"), "utf8"); assert.equal(JSON.parse(first).clean, true, "the stand-in's fix is a complete one");
+  seen.length = 0; await go(1); assert.equal(seen.length, 0, "nothing is paid for twice");
+  await go(2); assert.equal(seen.length, 3, "only round two ran"); assert.deepEqual(await files(), ["nltk.dependabot.1.json", "nltk.one.1.json", "nltk.one.2.json"]); assert.equal(await fs.readFile(path.join(dir, "nltk.one.1.json"), "utf8"), first);
+  assert.match(await cli("score"), /Full rounds done: 0 of 3\.\nNo verdict yet/);
+  await fs.writeFile(path.join(dir, "nltk.one.1.json"), JSON.stringify({ ...JSON.parse(first), exam: "older" }));
+  assert.match(await cli("score"), /Left out: 1 attempts/); assert.match(await go(1), /runs again/); assert.doesNotMatch(await cli("score"), /Left out/);
+  await assert.rejects(cli("run", "--case", "nltk", "--rounds", "4"), /Rounds must be/);
+  await fs.rm(dir, { recursive: true });
+});
+test("results from earlier workflow runs come back, newest first, and a failed lookup stops everything", async () => {
+  const d = await fs.mkdtemp(path.join(os.tmpdir(), "restore-")), out = path.join(d, "out"), bin = path.join(d, "bin"); await fs.mkdir(bin);
+  const sh = (cmd, env) => new Promise((f) => execFile("bash", ["-c", cmd], { cwd: d, env: { ...process.env, ...env } }, (e, o, r) => f({ code: e?.code ?? 0, text: o + r })));
+  await sh("mkdir a b; echo old > a/nltk.one.1.json; echo two > a/nltk.akesis.1.json; echo new > b/nltk.one.1.json; echo no > b/other.json; (cd a; zip -q ../1.zip *); (cd b; zip -q ../2.zip *)");
+  await fs.writeFile(path.join(bin, "gh"), `#!/bin/bash\n[ -n "$BROKEN" ] && exit 1\ncase "$*" in *zip*) id=$(echo "$2" | sed 's#.*artifacts/##; s#/zip##'); cat ${d}/$id.zip;; *) printf '2026-12-26T01:00:00Z\\t1\\n2026-12-27T01:00:00Z\\t2\\n';; esac\n`, { mode: 0o755 });
+  const env = { PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: "a/b", BENCH_RUNS: out }, restore = `bash ${path.join(bench, "restore.sh")} nltk`;
+  const r = await sh(restore, env); assert.equal(r.code, 0, r.text); assert.deepEqual((await fs.readdir(out)).sort(), ["nltk.akesis.1.json", "nltk.one.1.json"]); assert.equal(await fs.readFile(path.join(out, "nltk.one.1.json"), "utf8"), "new\n");
+  assert.notEqual((await sh(restore, { ...env, BROKEN: "1" })).code, 0); await fs.rm(d, { recursive: true });
 });
