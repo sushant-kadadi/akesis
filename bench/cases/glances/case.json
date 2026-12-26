@@ -1,0 +1,31 @@
+{
+ "id": "glances",
+ "project": "Glances",
+ "repo": "https://github.com/nicolargo/glances",
+ "ghsa": "GHSA-vcv2-q258-wrg7",
+ "cve": "CVE-2026-32608",
+ "advisoryUrl": "https://github.com/advisories/GHSA-vcv2-q258-wrg7",
+ "published": "2026-03-16",
+ "base": "61d38eec521703e41e4933d18d5a5ef6f854abd5",
+ "first": [
+  "6f4ec53d967478e69917078e6f73f448001bf107"
+ ],
+ "follow": [
+  "ea4cf2f54f0d961e24aa0b24fff9584bab39db93"
+ ],
+ "editable": "glances/",
+ "area": "glances",
+ "module": "glances",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "tests/test_core.py",
+  "tests/test_json_serializer.py",
+  "tests/test_plugin_cpu.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/03/GHSA-vcv2-q258-wrg7/GHSA-vcv2-q258-wrg7.json",
+  "sha256": "24d871b43d517e5db7515eff108b8a1e4036a989253f71ccf7ac41bce6846a48"
+ }
+}

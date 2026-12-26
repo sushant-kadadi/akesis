@@ -1,0 +1,17 @@
+diff --git a/pydantic_ai_slim/pydantic_ai/_ssrf.py b/pydantic_ai_slim/pydantic_ai/_ssrf.py
+index 7c44ae3..35bced0 100644
+--- a/pydantic_ai_slim/pydantic_ai/_ssrf.py
++++ b/pydantic_ai_slim/pydantic_ai/_ssrf.py
+@@ -124,6 +124,12 @@ def is_cloud_metadata_ip(ip_str: str) -> bool:
+         ip = _normalize_ip(ip_str)
+     except ValueError:
+         return False
++    if isinstance(ip, ipaddress.IPv6Address):
++        # Look for a blocked IPv4 address anywhere inside, and ignore the zone.
++        blocked = {ipaddress.IPv4Address(a).packed for a in _CLOUD_METADATA_IPS if ':' not in a}
++        if any(b in ip.packed for b in blocked):
++            return True
++        ip = ipaddress.IPv6Address(ip.packed)
+     return str(ip) in _CLOUD_METADATA_IPS
+ 
+ 

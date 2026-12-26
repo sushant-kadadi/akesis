@@ -1,0 +1,54 @@
+// A stand-in for the model checks the plumbing. It says nothing about how well any model does.
+import test from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const seen = []; let script = () => ({});
+const server = http.createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = JSON.parse(b); seen.push(body); const [name, input] = script(body); r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Doing one thing." }, { type: "tool_use", id: `t${seen.length}`, name, input }], usage: { input_tokens: 100, cache_creation_input_tokens: 10, cache_read_input_tokens: 1000, output_tokens: 10 } })); }); });
+await new Promise((f) => server.listen(0, "127.0.0.1", f));
+process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}`; process.env.ANTHROPIC_API_KEY = "stand-in-key"; delete process.env.AKESIS_MODEL;
+const { loadCase, openProject, bench } = await import("../src/project.mjs");
+const { akesis, single, EXTRA, promptsFor } = await import("../src/agents.mjs");
+const { verdict, dollars } = await import("../src/score.mjs");
+test.after(() => server.close());
+const c = await loadCase("nltk"), project = await openProject(c), file = "nltk/corpus/reader/util.py";
+const edits = [{ file, before: "from nltk.internals import slice_bounds\n", after: "from nltk.internals import slice_bounds\nfrom nltk.pathsec import validate_path\n" }, { file, before: "        # Find the length of the file.\n        try:\n", after: "        validate_path(self._fileid, context=\"view\")\n\n        # Find the length of the file.\n        try:\n" }];
+const replies = (body) => body.messages.filter((m) => m.role === "assistant").length, secrets = /reported\.py|elsewhere\.py|works\.py|another\.patch|both\.patch|first\.patch|follow/;
+
+test("a single agent gets the advisory and the tools, and its change is handed back", async () => {
+  seen.length = 0; script = (b) => { const n = replies(b); return n < 2 ? ["code_replace", edits[n]] : ["submit", { explanation: "x" }]; };
+  const r = await single("")(project, () => {});
+  assert.match(r.patch, /validate_path\(self\._fileid/); assert.equal(r.usage.input, 300); assert.ok(!/same mistake elsewhere/.test(seen[0].system[0].text)); assert.doesNotMatch(JSON.stringify(seen), secrets);
+  seen.length = 0; await single(EXTRA)(project, () => {}); assert.match(seen[0].system[0].text, /look for the same mistake elsewhere/);
+});
+test("Akesis runs its own steps on a Python project, unchanged", async () => {
+  seen.length = 0; const order = [];
+  script = (b) => { const sys = b.system[0].text, n = replies(b);
+    if (/^# Investigator/.test(sys)) { order.push("investigator"); return ["submit", { file, line: 170, cause: "x", pattern: "x" }]; }
+    if (/^# Reproducer/.test(sys)) { order.push("reproducer"); return n ? ["submit", { explanation: "x" }] : ["repro_run", { source: "import os, sys, tempfile\nos.environ['HOME'] = '/nonexistent'; os.makedirs('/tmp/ak-data', exist_ok=True); tempfile.tempdir = '/tmp/ak-data'\nimport nltk.pathsec as p; p.ENFORCE = True\nfrom nltk.corpus.reader.util import StreamBackedCorpusView as V, read_line_block as b\ntry: V('/etc/hostname', b)\nexcept PermissionError: sys.exit(0)\nsys.exit(1)\n" }]; }
+    if (/^# Repairer/.test(sys)) { order.push("repairer"); return n < 2 ? ["code_replace", edits[n]] : ["submit", { explanation: "x" }]; }
+    order.push("hunter"); return ["submit", { sites: [], explanation: "x" }]; };
+  const r = await akesis(project, () => {});
+  assert.deepEqual([...new Set(order)], ["investigator", "reproducer", "repairer", "hunter"]); assert.match(r.patch, /validate_path/); assert.doesNotMatch(JSON.stringify(seen), secrets);
+});
+test("a program an agent writes can't see the answers, this program's key or the internet", async () => {
+  const f = path.join(project.home, "bin", "peek.py"), key = path.join(bench, "workspace", "nltk-answers"), cases = path.join(bench, "cases"), runs = path.join(bench, "runs");
+  await fs.writeFile(f, `import glob, os, socket\nprint("files", [os.listdir(d) for d in ${JSON.stringify([key, cases, runs])}])\nenv = b"".join(open(p, "rb").read() for p in glob.glob("/proc/[0-9]*/environ") if os.access(p, os.R_OK))\nprint("key", b"stand-in-key" in env)\ntry: socket.create_connection(("1.1.1.1", 53), 3); print("online")\nexcept OSError: print("offline")\n`);
+  const r = await project.program(f); await fs.rm(f); assert.match(r.text, /files \[\[\], \[\], \[\]\]/); assert.match(r.text, /key False/); assert.match(r.text, /offline/);
+  assert.ok((await fs.readdir(cases)).length >= 8, "the real folders are untouched");
+  await assert.rejects(project.read("../../nltk-answers/both.patch"), /Outside/); await assert.rejects(project.replace("nltk/test/unit/test_pathsec.py", "import", "import"), /Tests can't/);
+});
+test("the verdict follows the rule", () => {
+  const make = (o) => Object.entries(o).flatMap(([arm, [clean, broke, cost]]) => Array.from({ length: 24 }, (_, i) => ({ arm, clean: i < clean, broke: i >= 24 - broke, cost, checks: {} })));
+  const base = { dependabot: [0, 0, 0], one: [9, 2, 0.3], oneplus: [12, 2, 0.4] };
+  assert.equal(verdict(make({ ...base, akesis: [18, 2, 0.8] })).win, true);
+  assert.equal(verdict(make({ ...base, akesis: [17, 2, 0.8] })).win, false, "17 of 24 is 21 points ahead");
+  assert.equal(verdict(make({ ...base, akesis: [20, 3, 0.8] })).win, false, "breaks more");
+  assert.equal(verdict(make({ ...base, akesis: [20, 2, 4] })).win, false, "costs too much");
+  assert.equal(verdict(make({ ...base, akesis: [12, 2, 0.4] })).win, false, "a tie is a loss");
+  assert.equal(verdict(make({ ...base, akesis: [18, 2, 0.8] })).best, "oneplus");
+  assert.equal(dollars("claude-sonnet-5-5", { input: 1e6, written: 1e6, cached: 1e6, output: 1e6 }).toFixed(2), "14.60");
+});
+test("no C++ wording is left in the agents' instructions", async () => { for (const id of ["asyncssh", "trestle"]) await promptsFor(await loadCase(id)); });

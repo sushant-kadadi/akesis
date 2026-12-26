@@ -1,0 +1,33 @@
+{
+ "id": "gitpython",
+ "project": "GitPython",
+ "repo": "https://github.com/gitpython-developers/gitpython",
+ "ghsa": "GHSA-rwj8-pgh3-r573",
+ "cve": "CVE-2026-67322",
+ "advisoryUrl": "https://github.com/advisories/GHSA-rwj8-pgh3-r573",
+ "published": "2026-07-21",
+ "base": "7a46dfce982ef477f1aa44e364079d7b1892f8ad",
+ "first": [
+  "8ac5a30519b6f4af85398b9b9d7064ff4d452da2"
+ ],
+ "follow": [
+  "863417457a0633db7ea5aed4fd01e0b291a41162"
+ ],
+ "editable": "git/",
+ "area": "git/",
+ "module": "git",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "test/test_clone.py",
+  "test/test_git.py",
+  "test/test_remote.py",
+  "test/test_submodule.py",
+  "test/test_util.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/07/GHSA-rwj8-pgh3-r573/GHSA-rwj8-pgh3-r573.json",
+  "sha256": "5ce3e52201ba71f1a0c386fb694c71de3942f84bf4cbb321c34897437f29ffaa"
+ }
+}

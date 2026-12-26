@@ -1,0 +1,22 @@
+diff --git a/nltk/corpus/reader/util.py b/nltk/corpus/reader/util.py
+index 6f04945..8317386 100644
+--- a/nltk/corpus/reader/util.py
++++ b/nltk/corpus/reader/util.py
+@@ -21,6 +21,7 @@ from nltk.data import (
+     ZipFilePathPointer,
+ )
+ from nltk.internals import slice_bounds
++from nltk.pathsec import validate_path
+ from nltk.tokenize import wordpunct_tokenize
+ from nltk.util import AbstractLazySequence, LazyConcatenation, LazySubsequence
+ 
+@@ -167,6 +168,9 @@ class StreamBackedCorpusView(AbstractLazySequence):
+            reader, which under rare circumstances may need to know
+            the current block number."""
+ 
++        # Refuse a file outside the data folders before looking at it.
++        validate_path(self._fileid, context="StreamBackedCorpusView")
++
+         # Find the length of the file.
+         try:
+             if isinstance(self._fileid, PathPointer):

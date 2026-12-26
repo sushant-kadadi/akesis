@@ -1,0 +1,58 @@
+name: Benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      runs: { description: "Runs per case (the rule needs 3)", default: "3" }
+      cases: { description: "Cases, separated by commas. Leave empty for all", default: "" }
+permissions:
+  contents: read
+jobs:
+  cases:
+    runs-on: ubuntu-24.04
+    outputs: { list: "${{ steps.l.outputs.list }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: l
+        env: { CASES: "${{ inputs.cases }}" }
+        run: |
+          if [ -n "$CASES" ]; then list=$(jq -cn --arg c "$CASES" '$c | split(",") | map(gsub(" "; ""))'); else list=$(ls bench/cases | jq -Rnc '[inputs]'); fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+  run:
+    needs: cases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: { case: "${{ fromJSON(needs.cases.outputs.list) }}" }
+    env: { CASE: "${{ matrix.case }}", RUNS: "${{ inputs.runs }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: astral-sh/setup-uv@v6
+      # Ubuntu blocks this by default. The benchmark needs it to cut off the network for code under test.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node bench/bench.mjs verify --case "$CASE"
+      - run: node bench/bench.mjs run --case "$CASE" --runs "$RUNS"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "runs-${{ matrix.case }}", path: bench/runs/ }
+  score:
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { path: bench/runs, merge-multiple: true }
+      - env: { RUNS: "${{ inputs.runs }}" }
+        run: node bench/bench.mjs score --runs "$RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: benchmark-result, path: bench/runs/ }

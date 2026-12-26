@@ -1,0 +1,35 @@
+diff --git a/cms/views.py b/cms/views.py
+index 3a4895d..1fff6df 100644
+--- a/cms/views.py
++++ b/cms/views.py
+@@ -246,6 +246,14 @@ def login(request):
+     return HttpResponseRedirect(redirect_to)
+ 
+ 
++def _require_access(user, obj):
++    from django.core.exceptions import PermissionDenied
++
++    meta = obj._meta
++    if not any(user.has_perm(f"{meta.app_label}.{action}_{meta.model_name}") for action in ("view", "change")):
++        raise PermissionDenied
++
++
+ def render_object_structure(request, content_type_id, object_id):
+     try:
+         content_type = ContentType.objects.get_for_id(content_type_id)
+@@ -264,6 +272,7 @@ def render_object_structure(request, content_type_id, object_id):
+                 raise Http404
+         else:
+             content_type_obj = content_type.get_object_for_this_type(pk=object_id)
++            _require_access(request.user, content_type_obj)
+     except ObjectDoesNotExist as err:
+         raise Http404 from err
+ 
+@@ -323,6 +332,7 @@ def render_object_endpoint(request, content_type_id, object_id, require_editable
+                     return _handle_no_apphook(request)
+         else:
+             content_type_obj = content_type.get_object_for_this_type(pk=object_id)
++            _require_access(request.user, content_type_obj)
+     except ObjectDoesNotExist as err:
+         raise Http404 from err
+ 
