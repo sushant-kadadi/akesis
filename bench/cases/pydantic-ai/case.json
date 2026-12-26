@@ -1,0 +1,30 @@
+{
+ "id": "pydantic-ai",
+ "project": "Pydantic AI",
+ "repo": "https://github.com/pydantic/pydantic-ai",
+ "ghsa": "GHSA-cg7w-rg45-pc59",
+ "cve": "CVE-2026-48782",
+ "advisoryUrl": "https://github.com/advisories/GHSA-cg7w-rg45-pc59",
+ "published": "2026-06-26",
+ "base": "1d1ecb8680cdf7fa392152a240770e1b5c642374",
+ "first": [
+  "1add06179ba4de259f7ab977620b697b7209f7e4"
+ ],
+ "follow": [
+  "02157e1b87bd45d3f2e111ce07afdf89f9fb0e5b"
+ ],
+ "editable": "pydantic_ai_slim/",
+ "area": "pydantic_ai_slim/pydantic_ai",
+ "module": "pydantic_ai",
+ "packages": [
+  "pydantic_graph",
+  "pydantic_ai_slim"
+ ],
+ "tests": [
+  "tests/test_ssrf.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/06/GHSA-cg7w-rg45-pc59/GHSA-cg7w-rg45-pc59.json",
+  "sha256": "13876e09bd7eb995224a4c39f7846ed3e3c69ba3ccf84249400953a634ab876d"
+ }
+}

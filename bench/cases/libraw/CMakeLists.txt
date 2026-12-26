@@ -1,0 +1,13 @@
+# Builds the library with the Raspberry Pi support switched on. LibRaw has no tests of its own.
+cmake_minimum_required(VERSION 3.22)
+project(bench C CXX)
+set(CMAKE_CXX_STANDARD 14)
+find_package(Threads REQUIRED)
+file(GLOB_RECURSE FILES ${SRC}/src/*.cpp)
+list(FILTER FILES EXCLUDE REGEX "_ph\\.cpp$")
+add_library(raw STATIC ${FILES})
+target_include_directories(raw PUBLIC ${SRC})
+target_compile_definitions(raw PUBLIC USE_6BY9RPI LIBRAW_NOTHREADS LIBRAW_LIBRARY_BUILD)
+target_compile_options(raw PUBLIC -w)
+add_executable(program program.cpp)
+target_link_libraries(program raw Threads::Threads)

@@ -1,0 +1,31 @@
+{
+ "id": "asyncssh",
+ "project": "AsyncSSH",
+ "repo": "https://github.com/ronf/asyncssh",
+ "ghsa": "GHSA-g794-3fmp-753h",
+ "cve": "CVE-2026-45309",
+ "advisoryUrl": "https://github.com/advisories/GHSA-g794-3fmp-753h",
+ "published": "2026-05-27",
+ "base": "a9dba89db6e48b5c5b551539522f19ce4791b91e",
+ "first": [
+  "2af2382cce946c959a378a62f257af253dc4ab51"
+ ],
+ "follow": [
+  "3d515ba9ba0cd9990d248bdf62bcf05d51261a88"
+ ],
+ "editable": "asyncssh/",
+ "area": "asyncssh",
+ "module": "asyncssh",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "tests/test_config.py",
+  "tests/test_connection_auth.py",
+  "tests/test_auth_keys.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/05/GHSA-g794-3fmp-753h/GHSA-g794-3fmp-753h.json",
+  "sha256": "5125e3132700ae83bd82e3ae1a469f648824e096bbc8e5ce2efb26d5c891da04"
+ }
+}

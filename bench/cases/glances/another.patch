@@ -1,0 +1,29 @@
+diff --git a/glances/actions.py b/glances/actions.py
+index 5ea247b..d840f80 100644
+--- a/glances/actions.py
++++ b/glances/actions.py
+@@ -21,6 +21,15 @@ else:
+     chevron_tag = True
+ 
+ 
++def _plain(x):
++    """Drop the characters that secure_popen treats as commands, at any depth."""
++    if isinstance(x, dict):
++        return {k: _plain(v) for k, v in x.items()}
++    if isinstance(x, (list, tuple, set)):
++        return [_plain(v) for v in x]
++    return x.translate({ord(c): None for c in "&|>"}) if isinstance(x, str) else x
++
++
+ class GlancesActions:
+     """This class manage action if an alert is reached."""
+ 
+@@ -75,7 +84,7 @@ class GlancesActions:
+         for cmd in commands:
+             # Replace {{arg}} by the dict one (Thk to {Mustache})
+             if chevron_tag:
+-                cmd_full = chevron.render(cmd, mustache_dict)
++                cmd_full = chevron.render(cmd, _plain(mustache_dict))
+             else:
+                 cmd_full = cmd
+             # Execute the action

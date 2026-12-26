@@ -1,0 +1,29 @@
+diff --git a/httplib.h b/httplib.h
+index 6063d77..3e38a5b 100644
+--- a/httplib.h
++++ b/httplib.h
+@@ -7542,6 +7542,11 @@ bool read_content(Stream &strm, T &x, size_t payload_max_length, int &status,
+ 
+ inline ssize_t write_request_line(Stream &strm, const std::string &method,
+                                   const std::string &path) {
++  // A line break or a space in the method, or a line break in the path, would start a new line or field.
++  if (method.empty() || method.find_first_of(" \t\r\n") != std::string::npos ||
++      path.find_first_of("\r\n") != std::string::npos) {
++    return -1;
++  }
+   std::string s = method;
+   s += ' ';
+   s += path;
+@@ -13849,7 +13854,11 @@ inline bool ClientImpl::write_request(Stream &strm, Request &req,
+     }
+ 
+     // Write request line and headers
+-    detail::write_request_line(bstrm, req.method, path_with_query);
++    if (detail::write_request_line(bstrm, req.method, path_with_query) < 0) {
++      error = Error::Write;
++      output_error_log(error, &req);
++      return false;
++    }
+     if (!detail::check_and_write_headers(bstrm, req.headers, header_writer_,
+                                          error)) {
+       output_error_log(error, &req);

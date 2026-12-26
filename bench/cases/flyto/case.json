@@ -1,0 +1,34 @@
+{
+ "id": "flyto",
+ "project": "Flyto2 Core",
+ "repo": "https://github.com/flytohub/flyto-core",
+ "ghsa": "GHSA-2956-977x-2w3r",
+ "cve": "CVE-2026-67429",
+ "advisoryUrl": "https://github.com/advisories/GHSA-2956-977x-2w3r",
+ "published": "2026-07-30",
+ "base": "9103529c204cad3e698b726ed958b626bcfbc182",
+ "first": [
+  "d5f89d71303e3c1e6418d347c5c55fcd173cc8cc"
+ ],
+ "follow": [
+  "bbb6f1cfec22fee1ea0e6ecf1129d7103c85e09f"
+ ],
+ "editable": "src/",
+ "area": "src/core/modules",
+ "module": "core",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "--ignore=tests/core/api",
+  "tests/core",
+  "tests/modules/test_http_paginate.py",
+  "tests/modules/test_new_modules.py",
+  "tests/modules/test_data.py",
+  "tests/modules/test_atomic_coverage.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/07/GHSA-2956-977x-2w3r/GHSA-2956-977x-2w3r.json",
+  "sha256": "7519c72b754fb01a8b46f6d22c79e0989d5f446d1e818c533cee9b024e9ab0ae"
+ }
+}

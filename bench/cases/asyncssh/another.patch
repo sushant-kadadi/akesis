@@ -1,0 +1,36 @@
+diff --git a/asyncssh/config.py b/asyncssh/config.py
+index 3d87a4f..4db3173 100644
+--- a/asyncssh/config.py
++++ b/asyncssh/config.py
+@@ -34,7 +34,7 @@ from typing import Sequence, Set, Tuple, Union, cast
+ 
+ from .constants import DEFAULT_PORT
+ from .logging import logger
+-from .misc import DefTuple, FilePath, ip_address
++from .misc import DefTuple, FilePath, IllegalUserName, ip_address
+ from .pattern import HostPatternList, WildcardPatternList
+ 
+ try:
+@@ -145,8 +145,9 @@ class SSHConfig:
+     def _expand_val(self, value: str) -> str:
+         """Perform percent token and environment expansion on a string"""
+ 
+-        return _env_pattern.sub(self._expand_env,
+-                                _token_pattern.sub(self._expand_token, value))
++        # Variables first, so text that comes from a token is never expanded.
++        return _token_pattern.sub(self._expand_token,
++                                  _env_pattern.sub(self._expand_env, value))
+ 
+     def _include(self, option: str, args: List[str]) -> None:
+         """Read config from a list of other config files"""
+@@ -712,6 +713,10 @@ class SSHServerConfig(SSHConfig):
+     def _set_tokens(self) -> None:
+         """Set the tokens available for percent expansion"""
+ 
++        if self._user.startswith('~') or self._user in ('.', '..') or \
++                set(self._user) & set('/\\'):
++            raise IllegalUserName('Unsafe username')
++
+         self._tokens.update({'u': self._user})
+ 
+     _handlers = {option.lower(): (option, handler) for option, handler in (

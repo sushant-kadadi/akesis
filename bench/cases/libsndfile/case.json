@@ -1,0 +1,24 @@
+{
+ "id": "libsndfile",
+ "language": "cpp",
+ "project": "libsndfile",
+ "repo": "https://github.com/libsndfile/libsndfile",
+ "advisoryUrl": "https://github.com/libsndfile/libsndfile/commit/23f308391de962e63527ad704f0876ef0ca47700",
+ "published": "2026-08-14",
+ "base": "818fb31f45946fe97404084b954b2dbb592ca7d8",
+ "first": [
+  "23f308391de962e63527ad704f0876ef0ca47700",
+  "201bdecc25dbb5bb0953f8da1f7b74fe13d144a2"
+ ],
+ "follow": [
+  "8c4ad0af134cce66bd2f7b87ed2a2cb1fc008e80"
+ ],
+ "editable": "src/",
+ "area": "src",
+ "target": "all",
+ "tests": [
+  "ctest"
+ ],
+ "advisoryText": "Signed integer overflow when libsndfile writes WAV, W64 and RF64 headers. The writers work out the header's bytes-per-second field by multiplying the sample rate, the bytes per sample and the number of channels as 32-bit signed integers. The sample rate comes from the input file, so converting a file that declares an implausible rate, such as 1543547972, overflows. This is undefined behavior. It was found in wav_write_fmt_chunk in src/wav.c, and in the matching code in src/w64.c and src/rf64.c. The IMA ADPCM and MS ADPCM encodings overflow the same way when they work out their block size and byte rate. Files with ordinary sample rates must still be written exactly as before.",
+ "header": "#include <sndfile.h>"
+}

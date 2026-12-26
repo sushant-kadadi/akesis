@@ -1,0 +1,31 @@
+{
+ "id": "trestle",
+ "project": "Compliance Trestle",
+ "repo": "https://github.com/oscal-compass/compliance-trestle",
+ "ghsa": "GHSA-gg2g-p7xc-qqmm",
+ "cve": "CVE-2026-46439",
+ "advisoryUrl": "https://github.com/advisories/GHSA-gg2g-p7xc-qqmm",
+ "published": "2026-05-28",
+ "base": "5c65c5926fe7ca908b9c1d281f904e7d97ba8310",
+ "first": [
+  "7d107b3ac53caca7bde97a6278b23cd739d94525"
+ ],
+ "follow": [
+  "0420e8e71af20bff6b15172c80ea2114bed1ba17",
+  "0f82d19bd42f9cc0f1b3acd7fc3f6dafe3b6ae10"
+ ],
+ "editable": "trestle/",
+ "area": "trestle/core",
+ "module": "trestle",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "tests/trestle/core/commands/author/jinja_cmd_test.py",
+  "tests/trestle/core/jinja"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/05/GHSA-gg2g-p7xc-qqmm/GHSA-gg2g-p7xc-qqmm.json",
+  "sha256": "7ea467889400cdffa1a65d696898822ba860cfe440120f87dfa0242025ffc16b"
+ }
+}

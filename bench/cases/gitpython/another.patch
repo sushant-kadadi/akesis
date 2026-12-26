@@ -1,0 +1,12 @@
+diff --git a/git/cmd.py b/git/cmd.py
+index 2a4f360..fc3242e 100644
+--- a/git/cmd.py
++++ b/git/cmd.py
+@@ -923,7 +923,6 @@ class Git(metaclass=_GitMeta):
+         if is_cygwin:
+             url = cygpath(url)
+         else:
+-            url = os.path.expandvars(url)
+             if url.startswith("~"):
+                 url = os.path.expanduser(url)
+             url = url.replace("\\\\", "\\").replace("\\", "/")

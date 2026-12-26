@@ -1,0 +1,32 @@
+{
+ "id": "django-cms",
+ "project": "django CMS",
+ "repo": "https://github.com/django-cms/django-cms",
+ "ghsa": "GHSA-8qj2-c6q4-f399",
+ "cve": "CVE-2026-61663",
+ "advisoryUrl": "https://github.com/advisories/GHSA-8qj2-c6q4-f399",
+ "published": "2026-08-20",
+ "base": "2b5de9f19b698005f55f57a90019412f99ce1a07",
+ "first": [
+  "9c82abfeb25471583e23906ea1ebef9202527b04"
+ ],
+ "follow": [
+  "040a7b1ba3eeed017bb2ebae795c5c011d3fab88"
+ ],
+ "editable": "cms/",
+ "area": "cms",
+ "module": "cms",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "cms.tests.test_views",
+  "cms.tests.test_toolbar_enabled_models",
+  "cms.tests.test_permissions"
+ ],
+ "runner": "django",
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/08/GHSA-8qj2-c6q4-f399/GHSA-8qj2-c6q4-f399.json",
+  "sha256": "5aa2dc35cb126d5d44a99a8e04c57346b80a48795cca03281d3e9c063022e065"
+ }
+}

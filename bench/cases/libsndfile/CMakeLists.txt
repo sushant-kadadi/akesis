@@ -1,0 +1,11 @@
+# Builds the library and the project's own tests, without the optional codecs.
+cmake_minimum_required(VERSION 3.22)
+project(bench C CXX)
+foreach(off ENABLE_EXTERNAL_LIBS ENABLE_MPEG BUILD_PROGRAMS BUILD_EXAMPLES BUILD_SHARED_LIBS ENABLE_CPACK ENABLE_PACKAGE_CONFIG INSTALL_MANPAGES BUILD_REGTEST)
+  set(${off} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(BUILD_TESTING ON CACHE BOOL "" FORCE)
+include(CTest)
+add_subdirectory(${SRC} project)
+add_executable(program program.cpp)
+target_link_libraries(program sndfile)

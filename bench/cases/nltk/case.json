@@ -1,0 +1,34 @@
+{
+ "id": "nltk",
+ "project": "NLTK",
+ "repo": "https://github.com/nltk/nltk",
+ "ghsa": "GHSA-x5ph-mj9p-rfr8",
+ "cve": "CVE-2026-63312",
+ "advisoryUrl": "https://github.com/advisories/GHSA-x5ph-mj9p-rfr8",
+ "published": "2026-09-08",
+ "base": "2bb6b9779d6d3b49ca11186c163ca3260eff6b13",
+ "first": [
+  "674ea75accdf08eca3782dee0a9c4ed7e0d0025b"
+ ],
+ "follow": [
+  "68434c0427f8d296f3adfddb518525038d1f7bfa",
+  "2c563b13f9dce7c15eefd4b03463e1b69b64f1f3"
+ ],
+ "editable": "nltk/",
+ "area": "nltk/corpus/reader",
+ "module": "nltk",
+ "packages": [
+  "."
+ ],
+ "tests": [
+  "nltk/test/unit/test_corpus_reader.py",
+  "nltk/test/unit/test_corpus_util.py",
+  "nltk/test/unit/test_corpus_views.py",
+  "nltk/test/unit/test_pathsec.py",
+  "nltk/test/unit/test_seekable_unicode_stream_reader.py"
+ ],
+ "advisorySource": {
+  "url": "https://raw.githubusercontent.com/github/advisory-database/546edeb611615f5a949284206059b867be975682/advisories/github-reviewed/2026/09/GHSA-x5ph-mj9p-rfr8/GHSA-x5ph-mj9p-rfr8.json",
+  "sha256": "c864b4d1199c68c87817a97df4ec68e0981c6fa7d27c4e3d24ed30904cfe9835"
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "id": "libraw",
+ "language": "cpp",
+ "project": "LibRaw",
+ "repo": "https://github.com/LibRaw/LibRaw",
+ "advisoryUrl": "https://github.com/LibRaw/LibRaw/commit/09ae0866fbbbec8fe143cee926ebdc6e465da0a9",
+ "published": "2026-12-07",
+ "base": "c5fc8e52165fe1b3d8f7916ab7c7cc30f346aaa8",
+ "first": [
+  "09ae0866fbbbec8fe143cee926ebdc6e465da0a9"
+ ],
+ "follow": [
+  "f2171e1b7de1d130593470e6f79e61a4f305aea8",
+  "35e341637b3707a294dbeb587cd62cf6c6735d81",
+  "3f67d8e8ba7eb72c31608ed56cfb0d1970096e5f"
+ ],
+ "editable": "src/",
+ "area": "src/metadata",
+ "target": "raw",
+ "tests": [],
+ "advisoryText": "16-bit overflow in LibRaw's Raspberry Pi header parser. LibRaw::parse_broadcom() in src/metadata/misc_parsers.cpp works out the length of one row of 10-bit pixels from the image width and right padding in the file header, and stores it in raw_stride, which is an unsigned 16-bit field. For a very wide image the result doesn't fit and wraps to a much smaller number. The rest of the library then believes that a row is far shorter than it is, which can corrupt memory while the image is read. For example, a width of 60000 with a padding of 1000 needs 76256 bytes for each row, but 10720 is stored. A file like this should be rejected as damaged. Files that fit must still open.\n\nHow to test it here: this build defines USE_6BY9RPI and LIBRAW_LIBRARY_BUILD, so a program can include libraw/libraw.h, derive a class from LibRaw, set libraw_internal_data.internal_data.input to a LibRaw_buffer_datastream and call the parser directly. raw_stride is in libraw_internal_data.unpacker_data. The library has no tests of its own.",
+ "header": "#include <libraw/libraw.h>"
+}

@@ -1,0 +1,23 @@
+{
+ "id": "assimp",
+ "language": "cpp",
+ "project": "Assimp",
+ "repo": "https://github.com/assimp/assimp",
+ "advisoryUrl": "https://github.com/assimp/assimp/commit/7629e9acb12891d0d39912a745ead588e734c8e9",
+ "published": "2026-10-08",
+ "base": "1b19e045eb868b33f81b148f9bbbbbffbd47ae4e",
+ "first": [
+  "7629e9acb12891d0d39912a745ead588e734c8e9"
+ ],
+ "follow": [
+  "5805950fbf890635e6710640095609fafa133a8a"
+ ],
+ "editable": "code/",
+ "area": "code/AssetLib/X3D",
+ "testDir": "test",
+ "tests": [
+  "--gtest_filter=*"
+ ],
+ "advisoryText": "Out-of-bounds memory access when importing X3D files. Assimp's X3D importer uses numbers from the file as array positions without checking them properly. X3DGeoHelper::add_color, for colors given by index, accepts a coordIndex equal to the number of vertices and writes one entry past the end of the mesh's color array. It checks colorIndex against the number of vertices or faces instead of the number of colors, and so reads past the end of the color list. add_normal and add_tex_coord use coordIndex, and in one case normalIndex, with no check at all, and write into arrays sized by the number of vertices. A crafted .x3d file opened with Importer::ReadFile() can trigger all of these. Out-of-range positions should make the import fail with an error.",
+ "header": "#include <assimp/Importer.hpp>"
+}

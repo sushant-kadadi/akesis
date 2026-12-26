@@ -1,0 +1,18 @@
+diff --git a/src/core/modules/registry/core.py b/src/core/modules/registry/core.py
+index adf63d8..d50cfb1 100644
+--- a/src/core/modules/registry/core.py
++++ b/src/core/modules/registry/core.py
+@@ -350,6 +350,13 @@ class ModuleRegistry:
+             Module execution result
+         """
+         module_class = cls.get(module_id)
++        if module_id.startswith(('image.', 'document.', 'data.', 'file.', 'browser.')):
++            # Every folder a module writes to must be inside the operator's folder.
++            from ...utils import validate_path_with_env_config
++
++            for name in ('output_path', 'output_dir', 'destination', 'file_path', 'checkpoint_path'):
++                if isinstance(params.get(name), str) and params[name]:
++                    params = {**params, name: validate_path_with_env_config(params[name])}
+         module_instance = module_class(params, context)
+         return await module_instance.execute()
+ 
