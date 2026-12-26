@@ -31,6 +31,7 @@ if (cmd === "verify") { // proves the checks before anyone is tested
 } else if (cmd === "run") {
   const only = opt("arm") ? opt("arm").split(",") : ["dependabot", ...Object.keys(makers)], rounds = Number(opt("rounds", ROUNDS));
   if (!(rounds >= 1 && rounds <= ROUNDS)) throw new Error(`Rounds must be 1 to ${ROUNDS}.`);
+  for (const a of only) if (!arms[a]) throw new Error(`There is no contestant called ${a}. Choose from ${Object.keys(arms).join(", ")}.`);
   if (only.some((a) => makers[a]) && !process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY to run the AI contestants. The key stays on this computer.");
   await fs.mkdir(runsDir, { recursive: true });
   for (let n = 1; n <= rounds; n++) for (const id of ids) {

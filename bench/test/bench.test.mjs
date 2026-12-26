@@ -81,6 +81,7 @@ test("rounds add up: finished attempts are kept, and a changed attempt runs agai
   await fs.writeFile(path.join(dir, "nltk.one.1.json"), JSON.stringify({ ...JSON.parse(first), exam: "older" }));
   assert.match(await cli("score"), /Left out: 1 attempts/); assert.match(await go(1), /runs again/); assert.doesNotMatch(await cli("score"), /Left out/);
   await assert.rejects(cli("run", "--case", "nltk", "--rounds", "4"), /Rounds must be/);
+  await assert.rejects(cli("run", "--case", "nltk", "--arm", "nobody"), /no contestant called nobody/);
   await fs.rm(dir, { recursive: true });
 });
 test("results from earlier workflow runs come back, newest first, and a failed lookup stops everything", async () => {

@@ -10,6 +10,11 @@ on:
         type: choice
         options: ["1", "2", "3"]
         default: "1"
+      contestants:
+        description: "Who runs. The single agents cost much less than Akesis"
+        type: choice
+        options: ["everyone", "single agents only"]
+        default: "everyone"
 permissions:
   contents: read
   actions: read # to pick up results from earlier runs
@@ -36,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { case: "${{ fromJSON(needs.cases.outputs.list) }}" }
-    env: { CASE: "${{ matrix.case }}", ROUNDS: "${{ inputs.rounds }}" }
+    env: { CASE: "${{ matrix.case }}", ROUNDS: "${{ inputs.rounds }}", ARMS: "${{ inputs.contestants == 'single agents only' && 'dependabot,one,oneplus' || 'dependabot,one,oneplus,akesis' }}" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -49,7 +54,7 @@ jobs:
       - run: bash bench/restore.sh "$CASE"
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: node bench/bench.mjs verify --case "$CASE"
-      - run: node bench/bench.mjs run --case "$CASE" --rounds "$ROUNDS"
+      - run: node bench/bench.mjs run --case "$CASE" --rounds "$ROUNDS" --arm "$ARMS"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - uses: actions/upload-artifact@v4

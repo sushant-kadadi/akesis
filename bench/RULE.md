@@ -62,3 +62,12 @@ Added on 26 December 2026, before any AI contestant ran.
 - Rounds can be run on different days. Attempts only count together if the case, the checks, the agents and the model are all the same. If any of those change, that case's earlier attempts are left out and run again.
 - An attempt that finished is never repeated, so nobody can roll again for a better result.
 - It's fine to stop after round one if Akesis isn't ahead. That counts as a loss. One good round isn't a win.
+
+# Running the cheap contestants first
+
+Added on 26 December 2026, after the NLTK trial and before any other attempt. The pass rule and the checks haven't changed.
+
+- In the trial every AI contestant got a clean fix. One agent cost $0.05, one agent plus a sentence $0.11, and Akesis $0.97.
+- Contestants can run at different times. Their attempts count the same, and none can be repeated.
+- **When to stop:** at those prices, if "one agent, plus a sentence" gets 8 or more of the 12 cases clean in round one, Akesis would break the cost limit even with a perfect score. Stopping there counts as a loss for Akesis under this rule. Fewer than 8, and Akesis runs its round.
+- **Two gaps the trial showed.** The checks give no credit for protecting more places than the project's own later fix did. They also missed that Akesis's NLTK fix stops files in the temp folder from opening in strict mode. Neither check was added, because the answers had been seen by then.
