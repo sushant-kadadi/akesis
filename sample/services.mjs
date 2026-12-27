@@ -18,7 +18,7 @@ export const services = {
   "pickup-scheduler": { owner: "Customer Operations", tier: 1, exposure: "public", history: BAD,
     index: load + `const WINDOW = "$fromMillis(at, '[Y0001]-[M01]-[D01] [H01]:[m01] [Z]', offset)";\n// Customers write the note template. The pickup time is formatted for the depot's time zone.\nexports.handle = async ({ note, pickup }) => ({\n  pickup: await jsonata(WINDOW).evaluate(pickup),\n  note: await jsonata(note).evaluate(pickup),\n});\n`,
     test: test(`test("formats an Oakland pickup", async () => assert.equal((await handle({ note: "depot", pickup: { at: 1797440400000, offset: "-0800", depot: "Oakland" } })).pickup, "2026-12-16 09:00 -08:00"));\n`),
-    samples: [["Oakland pickup", "-0800", "Oakland"], ["Chennai pickup", "+0530", "Chennai"], ["St. John's pickup", "-0330", "St. John's"]].map(([name, offset, depot]) => ({ name, request: { note: "'Dock at ' & depot", pickup: { at: 1797440400000, offset, depot } } })),
+    samples: [["Oakland pickup", "-0800", "Oakland"], ["Chennai pickup", "+0530", "Chennai"], ["Gander pickup", "-0330", "Gander"]].map(([name, offset, depot]) => ({ name, request: { note: "'Dock at ' & depot", pickup: { at: 1797440400000, offset, depot } } })),
     attack: { note: "{{attack}}", pickup: { at: 1797440400000, offset: "-0800", depot: "Oakland" } } },
   "report-builder": { owner: "Reporting", tier: 2, exposure: "customers", history: BAD,
     index: load + `// Customers define report columns as expressions.\nexports.handle = async ({ columns, rows }) => {\n  const out = [];\n  for (const row of rows) {\n    const line = {};\n    for (const c of columns) line[c.name] = await jsonata(c.formula).evaluate(row);\n    out.push(line);\n  }\n  return out;\n};\n`,

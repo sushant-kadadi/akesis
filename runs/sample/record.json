@@ -15,7 +15,7 @@
       "label": "Scripted agents, no AI model"
     },
     "checks": "louislam/uptime-kuma@43ee942",
-    "closedAt": "2026-12-17T19:05:45.831Z",
+    "closedAt": "2026-12-27T16:07:28.439Z",
     "services": [
       {
         "service": "webhook-router",
@@ -27,7 +27,7 @@
         },
         "after": {
           "version": "2.3.3",
-          "commit": "2c9084b5d9f5690d83f965c757a319e4b2a1d532",
+          "commit": "a628b46bba080a2b244f12d238769d6d8e90cd6d",
           "attacksThrough": 0,
           "testsPassed": true,
           "behaviorChanges": []
@@ -44,19 +44,19 @@
         },
         "after": {
           "version": "2.3.3",
-          "commit": "064c8c6e1d3c21829a2e9a4bd7a7b00bc8ddf9a0",
+          "commit": "6a3c002a080d60d461b3e0b8908e870786e08c38",
           "attacksThrough": 0,
           "testsPassed": true,
           "behaviorChanges": [
             {
-              "sample": "St. John's pickup",
+              "sample": "Gander pickup",
               "before": {
                 "pickup": "2026-12-16 12:30 -04:30",
-                "note": "Dock at St. John's"
+                "note": "Dock at Gander"
               },
               "after": {
                 "pickup": "2026-12-16 13:30 -03:30",
-                "note": "Dock at St. John's"
+                "note": "Dock at Gander"
               }
             }
           ]
@@ -76,7 +76,7 @@
         },
         "after": {
           "version": "2.3.3",
-          "commit": "5788fab2c527e0234b3c74969dbe670c21986365",
+          "commit": "ce05813bf4705f09c673caf2177659e28bd70aac",
           "attacksThrough": 0,
           "testsPassed": true,
           "behaviorChanges": []
@@ -93,7 +93,7 @@
         },
         "after": {
           "version": "2.3.3",
-          "commit": "9b71cfe359f6383f19bbf81be109e746754b8495",
+          "commit": "47b04836a7d50117a4f8b6ab9073eba6094de7c4",
           "attacksThrough": 0,
           "testsPassed": true,
           "behaviorChanges": []
@@ -150,6 +150,6 @@
     },
     "unknown": []
   },
-  "signature": "nJoGNynGzXjHjOMHRHtrmBdxv9fyRGlxg0ohvjzYkVlUy4JUCUCDsC0PQ87ItHeNFRHxFYeCYgZRBdtYpONjBQ==",
-  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA4347BenLPIM4RPZwRAOry8ORW8AIX86i6d2szkaW4is=\n-----END PUBLIC KEY-----\n"
+  "signature": "t5OijTvydUtG4ZyfFttgYK3ovurQBeYUzIRPd9jLNeXKQQqNztaItv0jnqXfszImax1PbLjAfmkBQEoVXONiAw==",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAr8atlX36q8vCaGCUeNVr8AKM1VT1tCrVbvcwvuiqHfY=\n-----END PUBLIC KEY-----\n"
 }
