@@ -92,7 +92,8 @@ export function createGateway({ workspace, runDir, checks, recall, emit }) {
       return { summary: `${library} ${recall.version} to ${version}`, data: { branch, commit: commit.slice(0, 10), diff } };
     },
     async "tests.run"({ service }) {
-      const r = await run(process.execPath, ["--test"], { cwd: await repairDir(service), env: { PATH: process.env.PATH } });
+      // Name the format: Node 22 and 24 print different ones by default.
+      const r = await run(process.execPath, ["--test", "--test-reporter=tap"], { cwd: await repairDir(service), env: { PATH: process.env.PATH } });
       const data = { passed: r.code === 0 && /# pass [1-9]/.test(r.stdout), count: Number(r.stdout.match(/# tests (\d+)/)?.[1] ?? 0) };
       ev(service).repair.tests = data;
       return { summary: data.passed ? `${n(data.count, "test")} passed` : "tests failed", data, bad: !data.passed };
