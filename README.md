@@ -20,6 +20,8 @@ It was tested on 12 real bugs in open-source projects where the project's own fi
 
 **This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected, and the [raw attempts](bench/results/README.md) let you check the score yourself.
 
+**The benchmark also went past its own stopping point.** A later note in the rule said to stop, and count it as a loss for Akesis, if the agent told to look elsewhere got 8 or more clean fixes in round one. It got exactly 8. The run carried on because the real costs were lower than that note assumed. [What happened and when](bench/RULE.md#going-past-the-stopping-point).
+
 ## See it in a minute
 
 You need Node 22.21 or newer. No API key, no build, nothing to install.
@@ -96,7 +98,7 @@ Sometimes a fix passes everything, gets merged into eight services, and turns ou
 | `cases/`, `runs/` | The OpenEXR case and saved runs |
 | `ui/` | The two pages |
 
-There are no packages to install. Run the tests with `npm run test:quick` (about 25 seconds) or `npm test` (everything, several minutes, needs the C++ tools). The rules for people and AI agents working on this code are in [AGENTS.md](AGENTS.md).
+There are no packages to install. Run the tests with `npm run test:quick` (about 25 seconds) or `npm test` (adds the C++ fixer, several minutes, needs the C++ tools). The benchmark has its own tests: `npm run test:bench`. The rules for people and AI agents working on this code are in [AGENTS.md](AGENTS.md).
 
 ## License
 

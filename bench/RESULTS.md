@@ -50,7 +50,7 @@ The checks give no credit for protecting more places than the project's own fixe
 
 - **flyto:** it protected 20 files that the project's two fixes had left alone. The project has since added the same guard to all 20.
 - **django-cms:** it guarded two more places, the toolbar and pasting. The project has since added its own checks to both.
-- **nltk:** it protected 11 places that one agent plus a sentence didn't. NLTK has since protected most of them.
+- **nltk:** it protected 11 places that one agent plus a sentence didn't.
 
 The checks weren't changed after seeing any of this.
 
