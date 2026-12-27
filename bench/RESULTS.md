@@ -1,0 +1,63 @@
+# Benchmark results
+
+**Round one of three, 26 December 2026.** One attempt per contestant on each of the 12 cases. The [rule](RULE.md) needs three rounds for a verdict, so there isn't one yet.
+
+| Contestant | Clean fixes | Broke something, by the checks | Total cost | Cost per clean fix |
+|---|---|---|---|---|
+| The project's own first fix | 0 of 12, by design | 0 | none | none |
+| One agent | 7 of 12 | 1 | $1.21 | $0.17 |
+| One agent, plus a sentence | 8 of 12 | 1 | $1.79 | $0.22 |
+| **Akesis** | **11 of 12** | **0** | $7.20 | $0.65 |
+
+All AI contestants used Claude Sonnet 5.5 with the same tools and the same number of retries.
+
+- **Akesis is 25 points ahead.** That is exactly the lead the rule asks for, with nothing to spare. One more miss would put it below.
+- **It costs 2.9 times as much per clean fix.** The limit is 5.
+- **The lead comes only from Python.** On the four C and C++ cases every AI contestant got a clean fix, and Akesis cost about 3.5 times as much as one agent plus a sentence.
+
+## Case by case
+
+| Case | One agent | Plus a sentence | Akesis | Akesis's cost |
+|---|---|---|---|---|
+| asyncssh | missed, and broke startup | missed, and broke startup | missed part | $0.35 |
+| django-cms | missed part | missed part | clean | $0.76 |
+| flyto | missed part | missed part | clean | $1.55 |
+| gitpython | clean | clean | clean | $0.22 |
+| glances | clean | clean | clean | $0.25 |
+| nltk | clean | clean | clean | $0.97 |
+| pydantic-ai | missed part | missed part | clean | $0.44 |
+| trestle | missed part | clean | clean | $0.19 |
+| assimp (C++) | clean | clean | clean | $1.07 |
+| cpp-httplib (C++) | clean | clean | clean | $0.34 |
+| libraw (C++) | clean | clean | clean | $0.26 |
+| libsndfile (C) | clean | clean | clean | $0.80 |
+
+**Akesis's miss.** On asyncssh it stopped login names with `../` and `~`, but a name could still pull in an environment variable.
+
+## What the checks missed
+
+Reading the changes and running more tests afterwards showed things the score doesn't.
+
+**Against Akesis**
+
+- **django-cms:** its fix also stops editors from pasting out of content they can't edit, such as a published page. The project allows that on purpose.
+- **nltk:** in NLTK's optional strict mode, its fix refuses files in the temp folder that used to open. The single agents' fixes don't.
+- **flyto:** nine of the project's tests outside the benchmark's set now fail, because they save outside the allowed folder. They pass once that folder is allowed. The project's own fix does the same to 16.
+
+**For Akesis**
+
+The checks give no credit for protecting more places than the project's own fixes did.
+
+- **flyto:** it protected 20 files that the project's two fixes had left alone. The project has since added the same guard to all 20.
+- **django-cms:** it guarded two more places, the toolbar and pasting. The project has since added its own checks to both.
+- **nltk:** it protected 11 places that one agent plus a sentence didn't. NLTK has since protected most of them.
+
+The checks weren't changed after seeing any of this.
+
+## Read this before you quote the numbers
+
+- **It's one attempt per case.** An agent that missed once might not miss again.
+- **It went past its own stopping point.** The reason and the timing are at the [end of the rule](RULE.md#going-past-the-stopping-point).
+- **The cases were picked because a first fix was incomplete.** They show how well a contestant finishes such a fix, not how often fixes are incomplete.
+- **The models may have seen the real fixes in training.** Trust the gap more than the level.
+- **Raw attempts aren't published.** They cover real projects, and an AI fix can point to a bug that is still open. Those need to be checked and reported privately first.

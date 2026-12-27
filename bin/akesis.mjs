@@ -53,6 +53,11 @@ try {
     console.log(`Wrote ${out}`);
     if (failed) console.log(`The AI's fix did NOT pass: ${failed.join("; ")}. The page shows that too.`);
   }
+  else if (cmd === "show") { // the saved OpenEXR results as a page: no key, no build
+    const { loadCase } = await import("../src/cve/project.mjs"), { writePage } = await import("../src/cve/report.mjs");
+    const c = await loadCase("openexr-41142"), out = path.resolve(flag("to", `${c.id}.html`));
+    await writePage(c, out); console.log(`Wrote ${out}. Open it in a browser.`);
+  }
   else if (cmd === "approve") {
     const { loadCase } = await import("../src/cve/project.mjs"), { approveAi, writePage } = await import("../src/cve/report.mjs");
     const c = await loadCase(rest[0]?.startsWith("--") || !rest[0] ? "openexr-41142" : rest[0]), out = path.resolve(flag("to", `${c.id}.html`));
@@ -60,5 +65,5 @@ try {
   }
   else if (cmd === "replay") { const { buildReplay } = await import("../src/replay.mjs"); const out = path.resolve(flag("to", "replay.html")); await buildReplay(path.join(root, "runs", flag("run", "latest")), out); console.log(`Wrote ${out}`); }
   else if (cmd === "verify") { const { verifyRecord } = await import("../src/record.mjs"); const ok = verifyRecord(JSON.parse(await fs.readFile(rest[0], "utf8"))); console.log(ok ? "Unchanged since it was signed." : "CHANGED: the signature doesn't match."); process.exitCode = ok ? 0 : 1; }
-  else console.log(`akesis cve [--agents claude] [--to FILE]\nakesis approve --as NAME\nakesis run [--agents scripted|claude] [--approve-as NAME] [--out NAME]\nakesis serve [--port 4310]\nakesis replay [--run NAME] [--to FILE]\nakesis verify runs/latest/record.json`);
+  else console.log(`akesis show [--to FILE]\nakesis cve [--agents claude] [--to FILE]\nakesis approve --as NAME\nakesis run [--agents scripted|claude] [--approve-as NAME] [--out NAME]\nakesis serve [--port 4310]\nakesis replay [--run NAME] [--to FILE]\nakesis verify runs/latest/record.json`);
 } catch (e) { console.error(`akesis: ${e.message}`); process.exitCode = 1; }

@@ -5,3 +5,5 @@ runs/*
 !runs/sample
 *.pem
 !runs/cve-openexr-41142
+/openexr-41142.html
+/replay.html
