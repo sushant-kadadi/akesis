@@ -37,7 +37,7 @@ test("an agent that lies or forgets is corrected by the evidence", async () => {
   await buildOrg(workspace);
 });
 
-test("the AI agents drive the same recall through the Messages API", async () => {
+test("the AI agents drive the same recall through the Messages API", async (t) => {
   // A stand-in API that answers in the real wire format. This tests the plumbing, not a model's judgment.
   const plans = { Tracer: ["versions_scan", "history_search"], Challenger: ["attack_run"], Fixer: ["notes_read", "branch_change", "tests_run"], Coordinator: [] };
   const api = http.createServer(async (req, res) => {
@@ -53,11 +53,12 @@ test("the AI agents drive the same recall through the Messages API", async () =>
     res.end(JSON.stringify({ content: [{ type: "text", text: `Using ${next}.` }, { type: "tool_use", id: "t" + messages.length, name: next, input }], usage: { input_tokens: 10, output_tokens: 5 } }));
   });
   await new Promise((r) => api.listen(0, "127.0.0.1", r));
+  t.after(() => api.close()); // even if the test fails, or the run would never end
   Object.assign(process.env, { ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: "127.0.0.1,localhost" });
   const claude = await import("../src/brains/claude.mjs");
   const r = await startRecall({ workspace, runDir: path.join(tmp, "ai"), brain: claude });
   assert.equal(Object.keys(r.outcome).length, 4); assert.equal(r.outcome["pickup-scheduler"].needsOwner, true); assert.ok(claude.usage.input > 0);
-  api.close(); await buildOrg(workspace);
+  await buildOrg(workspace);
 });
 
 test("the sample recall: rollback rejected, owner asked, everything accounted for", async () => {

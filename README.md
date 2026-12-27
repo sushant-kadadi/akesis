@@ -1,105 +1,103 @@
 # Akesis
 
-**Fixes a CVE in a large codebase, then hunts for the same mistake the fix missed.**
+**Fixes a security bug, then hunts for the same mistake everywhere else.**
 
-Akesis has two parts: a CVE fixer for large C++ projects, and a recall system for fixes that turn out to be wrong.
+[![Tests](https://github.com/sushant-kadadi/akesis/actions/workflows/tests.yml/badge.svg)](https://github.com/sushant-kadadi/akesis/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Part 1: fix a CVE in a large C++ project
+A security fix often covers the line in the report and leaves the same mistake in the file next door. Akesis gives the report to four AI agents that find the bug, prove it, fix it, and then look for its siblings. Plain code decides whether the result passes, using checks the agents were never told about. A person decides whether to ship it.
 
-The example is real. In April 2026, OpenEXR fixed CVE-2026-41142, an integer overflow in one file. Overflows of the same kind stayed in neighbouring files until November. On the same April code, with memory and overflow checkers on:
+![Akesis's fix for a real OpenEXR bug: it passes all five checks, but a review found two problems, so it is marked not ready to approve](docs/images/fix.png)
 
-| Fix | Existing tests | Reported overflow | Same mistake elsewhere |
-|---|---|---|---|
-| None | pass | fails | 2 fail |
-| April | pass | passes | 2 fail |
-| November, moved back | pass | passes | pass |
-| Akesis's agents, one run, Dec 17, 2026 | pass | passes | pass |
+## Does it work?
 
-That run used Claude Sonnet 5.5, about 8 minutes and about $0.75 of tokens. **It isn't ready to approve.** Reading the change afterwards turned up two problems the checks don't cover: it refuses some images that worked before, and a sampling rate of 0 still crashes, which the April fix handled. The details are in `runs/cve-openexr-41142/review.json` and on the page.
+It was tested on 12 real bugs in open-source projects where the project's own first fix missed something. Every AI contestant used the same model, tools and retries. A fix is clean only if the reported bug is gone, the same mistake elsewhere is gone, and nothing that worked before breaks.
 
-Four agents work from the advisory and the April code only: an investigator, a reproducer, a repairer and a hunter that looks for the same mistake elsewhere. A judge, which is plain code, then runs checks the agents were never told about.
+| Contestant | Clean fixes | Python | C and C++ | Cost per clean fix |
+|---|---|---|---|---|
+| One AI agent | 7 of 12 | 3 of 8 | 4 of 4 | $0.17 |
+| One agent, also told to look elsewhere | 8 of 12 | 4 of 8 | 4 of 4 | $0.22 |
+| **Akesis** | **11 of 12** | **7 of 8** | **4 of 4** | $0.65 |
 
-```bash
-sudo apt install cmake ninja-build g++          # Linux, Node 22.21 or newer
-node bin/akesis.mjs cve                      # judge the team's fixes, no AI
-export ANTHROPIC_API_KEY=...
-node bin/akesis.mjs cve --agents claude        # read the change on the page it writes
-node bin/akesis.mjs approve --as "Your Name"   # only works if every check passed
-```
+**This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected.
 
-Or run it on GitHub: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "AI fix" and select Run workflow. The finished page is attached to the run.
+## See it in a minute
 
-`AKESIS_MAX_TOKENS` stops a run that uses too many tokens. The default is 4,000,000.
-
-**What to know before you trust it**
-
-- There are no scripted agents here. They could only paste in a known answer.
-- The upstream history is removed from the agents' copy, but a model may have seen OpenEXR's fixes in training. Say so when you show a result.
-- The November patch was written for newer code and moved back by hand, changing only the overflow arithmetic.
-- The check for the reported overflow is ours. The other two are OpenEXR's own November regression tests.
-- Code under test runs without network access or your environment variables, as your own user. It isn't a full sandbox, so use a throwaway machine.
-- One project and one CVE so far. It builds with CMake; Bazel isn't connected.
-
-`cases/openexr-41142/*.patch` is adapted from OpenEXR, BSD-3-Clause, Copyright Contributors to the OpenEXR Project.
-
-## Part 2: recall a fix that turned out to be wrong
-
-A scanner says a fix is clean. The tests pass. An agent merges it into eight services. Two months later you learn the fix is unsafe. Who took it, who is really exposed, and how do you repair them without causing a new problem?
-
-Akesis traces the change, attacks every service that has it, repairs the exposed ones, attacks the repairs, and leaves a signed record.
-
-### Run the recall
-
-Needs Node 22.21 or newer, npm, git and internet access.
+You need Node 22.21 or newer. No API key, no build, nothing to install.
 
 ```bash
-node bin/akesis.mjs serve        # then open http://localhost:4310
-node bin/akesis.mjs run --approve-as "Your Name"
-npm test
+git clone https://github.com/sushant-kadadi/akesis.git && cd akesis
+node bin/akesis.mjs show                     # a real AI fix, compared with the team's own two fixes
+node bin/akesis.mjs replay --run sample      # a recorded recall of a bad update across 12 services
 ```
 
-To use AI agents instead of the scripted ones:
+Each command writes a page you can open in a browser. The first shows a real run by an AI model. The recall was recorded with scripted agents, not AI, and its page says so.
 
-```bash
-export ANTHROPIC_API_KEY=...        # stays on your computer
-node bin/akesis.mjs run --agents claude --approve-as "Your Name" --out ai-run
-node bin/akesis.mjs replay --run ai-run --to replay.html
+## How it works
+
+```mermaid
+flowchart LR
+  A[Security report] --> B[Investigator<br/>finds the cause]
+  B --> C[Reproducer<br/>proves the bug]
+  C --> D[Repairer<br/>fixes it]
+  D --> E[Hunter<br/>looks for siblings]
+  E -- found more --> D
+  E -- none left --> F{{Judge<br/>plain code, hidden checks}}
+  F --> G([A person reads it<br/>and decides])
 ```
-
-Set `AKESIS_MODEL` to change the model. The default is `claude-sonnet-5-5`.
-
-### How the recall works
 
 | Agent | Job | Can't do |
 |---|---|---|
-| Tracer | Finds who took the change, from lockfiles and git history | Change anything |
-| Challenger | Attacks services and repairs, compares behavior | Change anything |
-| Fixer | Changes a version on a branch and runs the tests | Merge, or judge its own work |
-| Coordinator | Shares lessons, proposes a new rule | Approve the rule |
+| Investigator | Finds the lines that cause the bug and describes the mistake as a pattern | Change anything |
+| Reproducer | Writes a small program that fails because of the bug | Change the project |
+| Repairer | Makes the smallest correct change, then builds and tests it | Edit tests, or judge its own work |
+| Hunter | Looks for the same pattern in the rest of the code | Change anything |
 
-- **Agents explain, evidence decides.** `src/gate.mjs` is plain code and reads only recorded tool results. If an agent says a service is safe and the attack got through, the attack wins. There's a test for an agent that does exactly that.
-- **Permissions are per agent** (`agents/permissions.json`). No agent has a tool for merging, approving or signing.
-- **People decide** when a repair changes an answer, and before any rule changes.
+- **Agents explain, evidence decides.** An agent can say a fix works. Only a recorded build, test or check can make it pass.
+- **No bug, no fix.** If the agents can't reproduce the problem, nothing is changed.
+- **No agent can ship.** Merging, approving and signing aren't in any agent's [list of tools](agents/permissions.json).
+- **Code under test is cut off** from the internet and from your keys.
 
-### What is real in the recall
+[How it works](docs/how-it-works.md) has the reasons behind each choice and shows how to add a project.
 
-- The library versions, advisories, installs, git history, attack results and behavior changes are real.
-- The jsonata story is real. Version 2.2.2 was adopted by real projects as a security fix, and [a new escape was reported on November 12, 2026](https://github.com/jsonata-js/jsonata/issues/859).
-- The company and its twelve services are samples.
-- The bundled run in `runs/sample` used **scripted agents, not an AI model**. The AI path is tested against a stand-in API, which checks the plumbing and not a model's judgment.
+## Run it on a real bug
 
-Akesis contains no attack code. It reads checks that [Uptime Kuma](https://github.com/louislam/uptime-kuma) publishes in its own tests, at one pinned commit, and refuses them if the hash differs. They only do arithmetic.
+This uses your own Claude API key. It needs Linux, git, curl and [uv](https://docs.astral.sh/uv/).
 
-### Limits of the recall
+```bash
+export ANTHROPIC_API_KEY=...
+node bench/bench.mjs run --case gitpython --arm akesis --rounds 1     # took about 2 minutes and $0.22
+node bench/bench.mjs score
+```
 
-- One library, one ecosystem (npm) and one kind of change so far.
-- It relies on published attack checks. Where none exist, someone has to write them, and that is the hard part.
-- Behavior is compared on a few sample requests per service. A change outside them won't be seen.
-- "Not exposed" means these three attacks failed. It isn't proof of safety.
-- "Release" here means merged, tagged and rechecked in a local repository. Nothing is deployed.
-- Services run under Node's permission model, which limits files and processes but isn't a full sandbox. Run untrusted code in a container or virtual machine.
-- The signing key is a local demo key. Live mode has no login and only listens on your own computer.
+Any of the [12 benchmark bugs](bench/README.md) works the same way. The [OpenEXR walkthrough](docs/openexr.md) is the longer C++ example in the picture.
 
-## Next
+## What it can't do yet
 
-GitHub and GitLab connectors, a container per service, and a second library to prove the design isn't built around this one.
+- **It isn't one command for your own repository.** Each project needs a small case file that says where the code is and how to test it.
+- **Passing the checks doesn't mean ready to merge.** Reading the changes afterwards turned up problems that the checks missed. They're listed in the [results](bench/RESULTS.md#what-the-checks-missed).
+- **It isn't a full sandbox.** Use a throwaway machine for code you don't trust.
+- **The model may have seen some real fixes in training.** Every AI contestant has the same advantage, so trust the gap more than the score.
+- It supports Python, C and C++ on Linux.
+
+## When a fix turns out to be wrong
+
+Sometimes a fix passes everything, gets merged into eight services, and turns out to be unsafe two months later. Akesis also has a working prototype for that: it finds who took the change, tests who is really exposed, repairs them, and asks a person when a repair would change an answer. [Read about the recall](docs/recall.md).
+
+![The recall waiting for a person: a repair is safe but would move one customer's pickup times by an hour](docs/images/recall.png)
+
+## Find your way around
+
+| Folder | What's there |
+|---|---|
+| `agents/` | Each agent's instructions, and the tools it may use |
+| `src/cve/` | The fixer: steps, tools and judge |
+| `src/` | The recall, the gate that decides, and the signed record |
+| `bench/` | The benchmark: rule, cases, checks and results |
+| `cases/`, `runs/` | The OpenEXR case and saved runs |
+| `ui/` | The two pages |
+
+There are no packages to install. Run the tests with `npm run test:quick` (about 25 seconds) or `npm test` (everything, several minutes, needs the C++ tools). The rules for people and AI agents working on this code are in [AGENTS.md](AGENTS.md).
+
+## License
+
+MIT. Patches made from other projects stay under those projects' licenses, listed in [NOTICE.md](NOTICE.md). Akesis was built with Claude's help, and the commit history shows where.

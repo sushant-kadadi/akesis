@@ -8,9 +8,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      # Anyone can read a public repository's logs and results, and an AI fix can point to a bug that is still open.
+      - if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error::Run this from a private copy of the repository. An AI fix can point to a bug that is still open."
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 24 }
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++
       # Ubuntu blocks this by default. Akesis needs it to cut off the network for code under test.
@@ -18,7 +23,7 @@ jobs:
       - run: node bin/akesis.mjs cve --agents claude --to akesis-cve.html
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: akesis-result

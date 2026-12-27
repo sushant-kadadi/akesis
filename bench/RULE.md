@@ -71,3 +71,14 @@ Added on 26 December 2026, after the NLTK trial and before any other attempt. Th
 - Contestants can run at different times. Their attempts count the same, and none can be repeated.
 - **When to stop:** at those prices, if "one agent, plus a sentence" gets 8 or more of the 12 cases clean in round one, Akesis would break the cost limit even with a perfect score. Stopping there counts as a loss for Akesis under this rule. Fewer than 8, and Akesis runs its round.
 - **Two gaps the trial showed.** The checks give no credit for protecting more places than the project's own later fix did. They also missed that Akesis's NLTK fix stops files in the temp folder from opening in strict mode. Neither check was added, because the answers had been seen by then.
+
+# Going past the stopping point
+
+Added on 26 December 2026, after round one. The pass rule and the checks haven't changed.
+
+- **The rule above said to stop.** "One agent, plus a sentence" got exactly 8 of 12 clean, so the benchmark should have ended there and counted as a loss for Akesis.
+- **It carried on instead.** The stopping point was worked out from NLTK's prices alone. Once the single agents had run on every case, it was clear that Akesis could still meet the cost limit. In the end it cost 2.9 times as much per clean fix, and the limit is 5.
+- **That choice was made after seeing the single agents' results.** Akesis had only run on NLTK by then. Its other cases ran in steps, starting with ones the single agents had missed.
+- **Nothing was run twice.** Two workflow runs stopped during setup, before any AI started, and were started again.
+
+So read round one as a promising result, not as one that followed its plan exactly. The verdict still needs all three rounds.
