@@ -10,7 +10,7 @@ A security fix often covers the line in the report and leaves the same mistake i
 
 ## Does it work?
 
-It was tested on 12 real bugs in open-source projects where the project's own first fix missed something. Every AI contestant used the same model, tools and retries. A fix is clean only if the reported bug is gone, the same mistake elsewhere is gone, and nothing that worked before breaks.
+It was tested on 12 real bugs in open-source projects where the project's own first fix missed something. Every AI contestant used the same model, tools and retries. A fix is clean only if the reported bug is gone, the same mistake elsewhere is gone, and nothing that worked before breaks, as far as the benchmark's checks can tell.
 
 | Contestant | Clean fixes | Python | C and C++ | Cost per clean fix |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ It was tested on 12 real bugs in open-source projects where the project's own fi
 | One agent, also told to look elsewhere | 8 of 12 | 4 of 8 | 4 of 4 | $0.22 |
 | **Akesis** | **11 of 12** | **7 of 8** | **4 of 4** | $0.65 |
 
-**This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected, and the [raw attempts](bench/results/README.md) let you check the score yourself.
+**This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. One of its 11 also has a gap that the checks don't test for. Counting it as a miss would put the lead below the bar. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected, and the [raw attempts](bench/results/README.md) let you check the score yourself.
 
 **The benchmark also went past its own stopping point.** A later note in the rule said to stop, and count it as a loss for Akesis, if the agent told to look elsewhere got 8 or more clean fixes in round one. It got exactly 8. The run carried on because the real costs were lower than that note assumed. [What happened and when](bench/RULE.md#going-past-the-stopping-point).
 

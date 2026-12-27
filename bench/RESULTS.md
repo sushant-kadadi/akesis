@@ -40,9 +40,10 @@ Reading the changes and running more tests afterwards showed things the score do
 
 **Against Akesis**
 
+- **flyto, a miss that the checks scored as clean:** the report names 13 tools that write files. Akesis protected 12 of them and left out `browser.pagination`, which can still save its progress file outside the allowed folder. Both single agents and the project's own first fix covered it. The checks don't test that tool. If this counted as a miss, Akesis would have 10 of 12, and its lead would be 17 points, below the 25 the rule asks for.
 - **django-cms:** its fix also stops editors from pasting out of content they can't edit, such as a published page. The project allows that on purpose.
 - **nltk:** in NLTK's optional strict mode, its fix refuses files in the temp folder that used to open. The single agents' fixes don't.
-- **flyto:** nine of the project's tests outside the benchmark's set now fail, because they save outside the allowed folder. They pass once that folder is allowed. The project's own fix does the same to 16.
+- **flyto, broken tests:** nine of the project's tests outside the benchmark's set now fail, because they save outside the allowed folder. They pass once that folder is allowed. The project's own fix does the same to 16.
 
 **For Akesis**
 
