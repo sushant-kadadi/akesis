@@ -42,7 +42,7 @@ A stopped run picks up where it left off. Every attempt is saved in `bench/runs/
 
 Or run it on GitHub, in a private copy of this repository: add `ANTHROPIC_API_KEY` as a repository secret, open Actions, pick "Benchmark" and select Run workflow. As it opens, the form is set to a trial on one case. Type `all` for every case. Choose "single agents only" to leave Akesis for later. Earlier results are picked up by themselves, so raising the rounds from 1 to 3 only pays for rounds 2 and 3. GitHub normally deletes the stored results after 90 days. A copy of the score and every attempt is kept on the `benchmark-results` branch.
 
-**Keep raw attempts private.** These are real projects, and an AI fix can point to a bug that is still open. Both paid workflows refuse to run in a public repository, because anyone can read its logs and results. If you find an open bug, report it to that project privately before you publish anything.
+**Keep new raw attempts private until they're checked.** These are real projects, and an AI fix can point to a bug that is still open. [`results/`](results/README.md) holds the ones that have been checked. Both paid workflows refuse to run in a public repository, because anyone can read its logs and results. If you find an open bug, report it to that project privately before you publish anything.
 
 ## How the checks were proved
 

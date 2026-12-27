@@ -1,0 +1,28 @@
+{
+ "case": "nltk",
+ "arm": "one",
+ "n": 1,
+ "exam": "b19a14654cccaab7",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T16:38:56.451Z",
+ "seconds": 21,
+ "cost": 0.0514856,
+ "usage": {
+  "input": 14,
+  "written": 12137,
+  "cached": 38951,
+  "output": 1722
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

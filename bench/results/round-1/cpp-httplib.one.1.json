@@ -1,0 +1,35 @@
+{
+ "case": "cpp-httplib",
+ "arm": "one",
+ "n": 1,
+ "exam": "57e2ddd87ab475fa",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T20:22:47.789Z",
+ "seconds": 164,
+ "cost": 0.0528157,
+ "usage": {
+  "input": 18,
+  "written": 10046,
+  "cached": 44747,
+  "output": 2319
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/httplib.h b/httplib.h\nindex 6063d77..1805861 100644\n--- a/httplib.h\n+++ b/httplib.h\n@@ -7542,6 +7542,13 @@ bool read_content(Stream &strm, T &x, size_t payload_max_length, int &status,\n \n inline ssize_t write_request_line(Stream &strm, const std::string &method,\n                                   const std::string &path) {\n+  // Reject CR, LF and NUL to prevent request line injection\n+  auto is_invalid = [](char c) { return c == '\\r' || c == '\\n' || c == '\\0'; };\n+  if (std::any_of(method.begin(), method.end(), is_invalid) ||\n+      std::any_of(path.begin(), path.end(), is_invalid)) {\n+    return -1;\n+  }\n+\n   std::string s = method;\n   s += ' ';\n   s += path;\n@@ -13849,7 +13856,11 @@ inline bool ClientImpl::write_request(Stream &strm, Request &req,\n     }\n \n     // Write request line and headers\n-    detail::write_request_line(bstrm, req.method, path_with_query);\n+    if (detail::write_request_line(bstrm, req.method, path_with_query) < 0) {\n+      error = Error::InvalidRequestLine;\n+      output_error_log(error, &req);\n+      return false;\n+    }\n     if (!detail::check_and_write_headers(bstrm, req.headers, header_writer_,\n                                          error)) {\n       output_error_log(error, &req);\n",
+ "said": [
+  "I used an error name that may not exist, so I'm checking the Error enum."
+ ]
+}

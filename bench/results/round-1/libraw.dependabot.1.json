@@ -1,0 +1,28 @@
+{
+ "case": "libraw",
+ "arm": "dependabot",
+ "n": 1,
+ "exam": "67ed9c9754585841",
+ "model": null,
+ "at": "2026-12-26T19:52:18.398Z",
+ "seconds": 0,
+ "cost": 0,
+ "usage": null,
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "FAIL: 8 bits: a very wide image is refused, or its rows are long enough (480, 66000)\nFAIL: 10 bits: a very wide image is refused, or its rows are long enough (16992, 82500)\nFAIL: 12 bits: a very wide image is refused, or its rows are long enough (33472, 99000)\nFAIL: 14 bits: a very wide image is refused, or its rows are long enough (49984, 115500)\nFAIL: 16 bits: a very wide image is refused, or its rows are long enough (928, 132000)"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [],
+ "patch": "diff --git a/src/metadata/misc_parsers.cpp b/src/metadata/misc_parsers.cpp\nindex fcdfbaf..4d0cdd4 100644\n--- a/src/metadata/misc_parsers.cpp\n+++ b/src/metadata/misc_parsers.cpp\n@@ -487,9 +487,15 @@ void LibRaw::parse_broadcom()\n   header.bayer_order = 0;\n   fseek(ifp, 0xb0 - 0x20, SEEK_CUR);\n   fread(&header, 1, sizeof(header), ifp);\n-  raw_stride =\n-      ((((((header.uwidth + header.padding_right) * 5) + 3) >> 2) + 0x1f) &\n+  uint32_t raw_stride32 =\n+      ((((((uint32_t(header.uwidth) + uint32_t(header.padding_right)) * 5) + 3) >> 2) + 0x1f) &\n        (~0x1f));\n+  if (raw_stride32 > 0xffff)\n+  {\n+\t  is_raw = 0;\n+\t  return;\n+  }\n+  raw_stride = raw_stride32 & 0xffff;\n   raw_width = width = header.uwidth;\n   raw_height = height = header.uheight;\n   filters = 0x16161616; /* default Bayer order is 2, BGGR */\n",
+ "said": []
+}

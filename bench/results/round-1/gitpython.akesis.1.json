@@ -1,0 +1,60 @@
+{
+ "case": "gitpython",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "30001aea6fe8b7ed",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T01:43:31.338Z",
+ "seconds": 102,
+ "cost": 0.2155641,
+ "usage": {
+  "input": 70,
+  "written": 50666,
+  "cached": 127891,
+  "output": 7597
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [
+  {
+   "file": "git/util.py",
+   "line": 391,
+   "why": "The fix only removed expandvars from the non-Cygwin branch of Git.polish_url. On Cygwin, polish_url still calls cygpath(). That reaches _cygexpath, which runs osp.expandvars(osp.expanduser(path)) on the URL. This is the same environment-variable expansion of untrusted URL text, and it is still there."
+  },
+  {
+   "file": "git/repo/base.py",
+   "line": 1468,
+   "why": "Repo._clone runs check_unsafe_protocols(url) on the raw URL. It then passes Git.polish_url(url) to `git clone`. On Cygwin that call expands environment variables through cygpath/_cygexpath. The checked value and the used value can differ, so a URL like `$VAR` could expand to an unsafe `ext::` form after the check. This is a check/use mismatch that reaches a network request."
+  }
+ ],
+ "patch": "diff --git a/git/cmd.py b/git/cmd.py\nindex 2a4f360..0c40b9c 100644\n--- a/git/cmd.py\n+++ b/git/cmd.py\n@@ -916,6 +916,10 @@ class Git(metaclass=_GitMeta):\n         Windows might create config files containing paths with backslashes, but git\n         stops liking them as it will escape the backslashes. Hence we undo the escaping\n         just to be sure.\n+\n+        :note:\n+            Environment variables in `url` are not expanded, as the URL may come from an\n+            untrusted source.\n         \"\"\"\n         if is_cygwin is None:\n             is_cygwin = cls.is_cygwin()\n@@ -923,7 +927,8 @@ class Git(metaclass=_GitMeta):\n         if is_cygwin:\n             url = cygpath(url)\n         else:\n-            url = os.path.expandvars(url)\n+            # Environment variables are deliberately not expanded: URLs may be\n+            # untrusted, and expanding would leak the process environment.\n             if url.startswith(\"~\"):\n                 url = os.path.expanduser(url)\n             url = url.replace(\"\\\\\\\\\", \"\\\\\").replace(\"\\\\\", \"/\")\ndiff --git a/git/util.py b/git/util.py\nindex 712fabe..f3449e2 100644\n--- a/git/util.py\n+++ b/git/util.py\n@@ -388,7 +388,9 @@ def _cygexpath(drive: Optional[str], path: str) -> str:\n         #  It's an error, leave it alone just slashes)\n         p = path  # convert to str if AnyPath given\n     else:\n-        p = path and osp.normpath(osp.expandvars(osp.expanduser(path)))\n+        # Environment variables are deliberately not expanded: the path may be an\n+        # untrusted URL, and expanding would change it after any safety checks.\n+        p = path and osp.normpath(osp.expanduser(path))\n         if osp.isabs(p):\n             if drive:\n                 # Confusing, maybe a remote system should expand vars.\n",
+ "said": [
+  "investigator: I'll start by reading `polish_url` in `git/cmd.py` and the clone code in `git/repo/base.py`.",
+  "reproducer: I'll write the reproducer straight away, using polish_url and a clone_from call that I intercept.",
+  "repairer: Removing the env-var expansion from `polish_url`.",
+  "hunter: I'll start by reading the recent change.",
+  "repairer: No tests depend on variable expansion, so I'll remove it from `_cygexpath`.",
+  "hunter: Let me start by reading the change that was made."
+ ]
+}

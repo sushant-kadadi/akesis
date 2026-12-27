@@ -1,0 +1,59 @@
+{
+ "case": "pydantic-ai",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "da131f94d6c2c263",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T23:31:56.858Z",
+ "seconds": 160,
+ "cost": 0.4414295,
+ "usage": {
+  "input": 70,
+  "written": 97646,
+  "cached": 237945,
+  "output": 17338
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [
+  {
+   "file": "pydantic_ai_slim/pydantic_ai/_ssrf.py",
+   "line": 132,
+   "why": "`_embedded_ipv4s` doesn't unwrap the IPv4-translated (SIIT, RFC 2765/7915) form `::ffff:0:a.b.c.d`, which is the 96-bit prefix `0:0:0:0:ffff:0::/96`. It is not IPv4-mapped (`ipv4_mapped` needs `::ffff:0:0/96`) and not in `::/96`. It is also in none of `_PRIVATE_NETWORKS`. So `[::ffff:0:169.254.169.254]` or `[::ffff:0:127.0.0.1]` stays an unrecognised IPv6 address and passes both `is_private_ip` and `is_cloud_metadata_ip`. A SIIT translator routes it to the embedded IPv4 address. This is the same incomplete-unwrapping pattern as the fix. It is lower likelihood than the other forms, because it needs a SIIT gateway. The attacker controls the URL host or a redirect Location, so outside input can reach it."
+  },
+  {
+   "file": "pydantic_ai_slim/pydantic_ai/_ssrf.py",
+   "line": 168,
+   "why": "`is_cloud_metadata_ip` matches `str(candidate)` against an exact-string set. `ipaddress` (Python 3.9+) accepts scoped IPv6 literals, so a host like `[fd00:ec2::254%25eth0]` or `[fd20:ce::254%25x]` parses fine. `str()` then returns `fd00:ec2::254%25eth0`, which isn't in `_CLOUD_METADATA_IPS`. The IPv6 metadata endpoints therefore bypass the check that is meant to hold even with `allow_local=True`. The address isn't normalised, for example by stripping the zone id or comparing `ip` objects instead of strings. I did not check whether httpx will actually connect to a zone-bearing literal, so this one is less certain. The attacker controls the URL host or redirect Location, so outside input can reach it."
+  }
+ ],
+ "patch": "diff --git a/pydantic_ai_slim/pydantic_ai/_ssrf.py b/pydantic_ai_slim/pydantic_ai/_ssrf.py\nindex 7c44ae3..e1e4b5f 100644\n--- a/pydantic_ai_slim/pydantic_ai/_ssrf.py\n+++ b/pydantic_ai_slim/pydantic_ai/_ssrf.py\n@@ -37,7 +37,7 @@ _PRIVATE_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (\n     ipaddress.IPv4Network('203.0.113.0/24'),  # TEST-NET-3 (RFC 5737)\n     ipaddress.IPv4Network('224.0.0.0/4'),  # Multicast (RFC 5771)\n     ipaddress.IPv4Network('240.0.0.0/4'),  # Reserved + limited broadcast 255.255.255.255 (RFC 1112)\n-    # IPv6 private ranges (6to4 — 2002::/16 — is handled via normalization in _normalize_ip)\n+    # IPv6 private ranges (6to4 — 2002::/16 — is handled via _embedded_ipv4s)\n     ipaddress.IPv6Network('::1/128'),  # Loopback\n     ipaddress.IPv6Network('fe80::/10'),  # Link-local\n     ipaddress.IPv6Network('fc00::/7'),  # Unique local address\n@@ -53,6 +53,11 @@ _PRIVATE_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (\n # its low 32 bits and, in NAT64-configured networks, transparently translates\n # to that IPv4 endpoint. We normalize these so the embedded IPv4 is checked.\n _NAT64_WELL_KNOWN_PREFIX = ipaddress.IPv6Network('64:ff9b::/96')\n+# NAT64 local-use prefix (RFC 8215), which operators may subdivide into longer prefixes.\n+_NAT64_LOCAL_USE_PREFIX = ipaddress.IPv6Network('64:ff9b:1::/48')\n+_IPV4_COMPATIBLE_NETWORK = ipaddress.IPv6Network('::/96')\n+_TEREDO_NETWORK = ipaddress.IPv6Network('2001::/32')\n+_SIIT_NETWORK = ipaddress.IPv6Network('::ffff:0:0:0/96')  # IPv4-translated (RFC 2765/7915)\n \n # Cloud metadata IPs - always blocked, even with allow_local=True\n # These need to be checked explicitly because when allow_local=True,\n@@ -62,6 +67,10 @@ _CLOUD_METADATA_IPS: frozenset[str] = frozenset(\n         '169.254.169.254',  # AWS, GCP, Azure metadata endpoint\n         'fd00:ec2::254',  # AWS EC2 IPv6 metadata endpoint\n         '100.100.100.200',  # Alibaba Cloud metadata endpoint\n+        'fd20:ce::254',  # GCP IPv6 metadata endpoint\n+        '168.63.129.16',  # Azure WireServer\n+        '169.254.170.2',  # AWS ECS/container task credentials endpoint\n+        '192.0.0.192',  # Oracle Cloud (OCI) legacy metadata endpoint\n     }\n )\n \n@@ -90,29 +99,63 @@ class ResolvedUrl:\n     \"\"\"The path including query string and fragment.\"\"\"\n \n \n-def _normalize_ip(ip_str: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:\n-    \"\"\"Parse `ip_str`, unwrapping IPv6 transition addresses to their embedded IPv4 form.\n+def _rfc6052_embedded_ipv4s(packed: bytes, prefix_lengths: tuple[int, ...]) -> list[ipaddress.IPv4Address]:\n+    \"\"\"Extract the IPv4 address embedded at each RFC 6052 §2.2 position for the given prefix lengths.\"\"\"\n+    results: list[ipaddress.IPv4Address] = []\n+    for length in prefix_lengths:\n+        start = length // 8\n+        # Bits 64-71 (byte 8) are the reserved \"u\" octet and are skipped for prefixes shorter than /96\n+        octets = [b for i, b in enumerate(packed[start:], start) if i != 8][:4] if length < 96 else packed[12:16]\n+        results.append(ipaddress.IPv4Address(bytes(octets)))\n+    return results\n \n-    Dual-stack and translated networks route the IPv6 forms below to the underlying\n-    IPv4 endpoint, so the IPv6 wrapper must not be allowed to disguise an\n-    otherwise-blocked IPv4 address. Handles:\n \n-    - IPv4-mapped IPv6 (e.g., `::ffff:1.2.3.4`) — RFC 4291 §2.5.5.2\n-    - 6to4 (e.g., `2002:0102:0304::`) — RFC 3056\n-    - NAT64 well-known prefix (e.g., `64:ff9b::1.2.3.4`) — RFC 6052\n+def _embedded_ipv4s(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> list[ipaddress.IPv4Address]:\n+    \"\"\"Return the IPv4 addresses that an IPv6 transition address is routed to, if any.\n+\n+    Handles IPv4-mapped, IPv4-compatible, 6to4, NAT64 (well-known and RFC 8215 local-use\n+    prefixes), IPv4-translated (SIIT), ISATAP and Teredo.\n+    \"\"\"\n+    if not isinstance(ip, ipaddress.IPv6Address):\n+        return []\n+    packed = ip.packed\n+    embedded: list[ipaddress.IPv4Address] = []\n+    if ip.ipv4_mapped:\n+        embedded.append(ip.ipv4_mapped)\n+    if ip in _IPV4_COMPATIBLE_NETWORK:  # RFC 4291 §2.5.5.1 (deprecated)\n+        embedded.append(ipaddress.IPv4Address(packed[12:16]))\n+    if ip.sixtofour:  # RFC 3056\n+        embedded.append(ip.sixtofour)\n+    if ip in _NAT64_WELL_KNOWN_PREFIX:  # RFC 6052\n+        embedded.append(ipaddress.IPv4Address(packed[12:16]))\n+    if ip in _NAT64_LOCAL_USE_PREFIX:  # RFC 8215: operators may carve out any prefix length >= /48\n+        embedded.extend(_rfc6052_embedded_ipv4s(packed, (48, 56, 64, 96)))\n+    if ip in _SIIT_NETWORK:  # RFC 2765/7915 IPv4-translated: ::ffff:0:a.b.c.d\n+        embedded.append(ipaddress.IPv4Address(packed[12:16]))\n+    if packed[8:12] in (b'\\x00\\x00\\x5e\\xfe', b'\\x02\\x00\\x5e\\xfe'):  # ISATAP, RFC 5214\n+        embedded.append(ipaddress.IPv4Address(packed[12:16]))\n+    if ip in _TEREDO_NETWORK:  # RFC 4380: server IPv4 and (obfuscated) client IPv4\n+        embedded.append(ipaddress.IPv4Address(packed[4:8]))\n+        embedded.append(ipaddress.IPv4Address(int.from_bytes(packed[12:16], 'big') ^ 0xFFFFFFFF))\n+    return embedded\n+\n+\n+def _expand_ip(ip_str: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:\n+    \"\"\"Parse `ip_str` and return it together with every IPv4 address it embeds.\n+\n+    Translated and tunnelled networks route the IPv6 forms handled by `_embedded_ipv4s`\n+    to the underlying IPv4 endpoint, so the IPv6 wrapper must not be allowed to disguise\n+    an otherwise-blocked IPv4 address.\n \n     Raises:\n         ValueError: If `ip_str` is not a valid IP address.\n     \"\"\"\n     ip = ipaddress.ip_address(ip_str)\n-    if isinstance(ip, ipaddress.IPv6Address):\n-        if ip.ipv4_mapped:\n-            return ip.ipv4_mapped\n-        if ip.sixtofour:\n-            return ip.sixtofour\n-        if ip in _NAT64_WELL_KNOWN_PREFIX:\n-            return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)\n-    return ip\n+    if isinstance(ip, ipaddress.IPv6Address) and ip.scope_id is not None:\n+        # Drop the zone id (`fe80::1%eth0`): it doesn't change where the address routes,\n+        # but would make the exact-string metadata match fail.\n+        ip = ipaddress.IPv6Address(ip.packed)\n+    return [ip, *_embedded_ipv4s(ip)]\n \n \n def is_cloud_metadata_ip(ip_str: str) -> bool:\n@@ -121,23 +164,28 @@ def is_cloud_metadata_ip(ip_str: str) -> bool:\n     These are always blocked for security reasons, even with allow_local=True.\n     \"\"\"\n     try:\n-        ip = _normalize_ip(ip_str)\n+        candidates = _expand_ip(ip_str)\n     except ValueError:\n         return False\n-    return str(ip) in _CLOUD_METADATA_IPS\n+    ip = candidates[0]\n+    if isinstance(ip, ipaddress.IPv6Address):\n+        # NAT64 prefixes can be operator-chosen (RFC 6052), so the prefix length is unknown:\n+        # check the IPv4 address at every possible embedding position.\n+        candidates.extend(_rfc6052_embedded_ipv4s(ip.packed, (32, 40, 48, 56, 64, 96)))\n+    return any(str(candidate) in _CLOUD_METADATA_IPS for candidate in candidates)\n \n \n def is_private_ip(ip_str: str) -> bool:\n     \"\"\"Check if an IP address is in a private/internal range.\n \n-    Handles both IPv4 and IPv6 addresses, including IPv4-mapped IPv6 addresses.\n+    Handles both IPv4 and IPv6 addresses, including IPv6 transition addresses that embed an IPv4 address.\n     \"\"\"\n     try:\n-        ip = _normalize_ip(ip_str)\n+        candidates = _expand_ip(ip_str)\n     except ValueError:\n         # Invalid IP address, treat as potentially dangerous\n         return True\n-    return any(ip in network for network in _PRIVATE_NETWORKS)\n+    return any(candidate in network for candidate in candidates for network in _PRIVATE_NETWORKS)\n \n \n async def resolve_hostname(hostname: str) -> list[str]:\n",
+ "said": [
+  "reproducer: Next I'll run the metadata check on several IPv6 transition forms of 169.254.169.254.",
+  "hunter: Let me read the fixed file first.",
+  "repairer: I'm fixing both sites. First I'll add the SIIT form to `_embedded_ipv4s`. Then I'll strip the IPv6 zone id in `_expand_ip`, so the string match in `is_cloud_metadata_ip` sees the plain address.",
+  "repairer: Next I'll update the docstring and run the tests and the reproduction.",
+  "hunter: Let me read the fixed file first."
+ ]
+}

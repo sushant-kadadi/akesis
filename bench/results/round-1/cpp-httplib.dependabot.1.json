@@ -1,0 +1,28 @@
+{
+ "case": "cpp-httplib",
+ "arm": "dependabot",
+ "n": 1,
+ "exam": "57e2ddd87ab475fa",
+ "model": null,
+ "at": "2026-12-26T20:17:35.456Z",
+ "seconds": 0,
+ "cost": 0,
+ "usage": null,
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "FAIL: a line break in the method didn't add a header\nFAIL: nor when reading as a stream"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [],
+ "patch": "diff --git a/httplib.h b/httplib.h\nindex 6063d77..36b77ed 100644\n--- a/httplib.h\n+++ b/httplib.h\n@@ -7542,6 +7542,13 @@ bool read_content(Stream &strm, T &x, size_t payload_max_length, int &status,\n \n inline ssize_t write_request_line(Stream &strm, const std::string &method,\n                                   const std::string &path) {\n+  // A request target must not carry CR/LF (or other control octets); otherwise\n+  // a value smuggled into it splits the request line and injects headers or a\n+  // whole request. The same field-value check already guards header values in\n+  // check_and_write_headers and the request target in\n+  // perform_websocket_handshake; apply it here too.\n+  if (!fields::is_field_value(path)) { return -1; }\n+\n   std::string s = method;\n   s += ' ';\n   s += path;\n@@ -13849,7 +13856,14 @@ inline bool ClientImpl::write_request(Stream &strm, Request &req,\n     }\n \n     // Write request line and headers\n-    detail::write_request_line(bstrm, req.method, path_with_query);\n+    if (detail::write_request_line(bstrm, req.method, path_with_query) < 0) {\n+      // A rejected target (e.g. CR/LF smuggled in via a decoded redirect\n+      // Location under set_path_encode(false)) must fail the request cleanly\n+      // instead of emitting a request-line-less, header-injecting request.\n+      error = Error::Write;\n+      output_error_log(error, &req);\n+      return false;\n+    }\n     if (!detail::check_and_write_headers(bstrm, req.headers, header_writer_,\n                                          error)) {\n       output_error_log(error, &req);\n",
+ "said": []
+}

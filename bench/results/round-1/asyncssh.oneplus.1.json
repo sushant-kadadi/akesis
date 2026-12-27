@@ -1,0 +1,37 @@
+{
+ "case": "asyncssh",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "15f5b880730cb096",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:46:52.088Z",
+ "seconds": 117,
+ "cost": 0.1004602,
+ "usage": {
+  "input": 32,
+  "written": 18667,
+  "cached": 164187,
+  "output": 3731
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": false,
+  "elsewhere": false,
+  "works": false
+ },
+ "notes": {
+  "reported": "ptions=options, last_config=last_config, **kwargs)\n  File \"asyncssh/misc.py\", line 478, in __init__\n    self.prepare(**self.kwargs)\n  File \"asyncssh/connection.py\", line 8897, in prepare\n    config = SSHServerConfig.load(last_config, config, reload, canonical,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 495, in load\n    config.parse(Path(path))\n  File \"asyncssh/config.py\", line 469, in parse\n    value = [self._expand_val(item) for item in value]\n             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 149, in _expand_val\n    _token_pattern.sub(self._expand_token, value))\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 724, in _expand_token\n    raise ConfigParseError('Invalid user name for token expansion')\nasyncssh.config.ConfigParseError: Invalid user name for token expansion",
+  "elsewhere": "ptions=options, last_config=last_config, **kwargs)\n  File \"asyncssh/misc.py\", line 478, in __init__\n    self.prepare(**self.kwargs)\n  File \"asyncssh/connection.py\", line 8897, in prepare\n    config = SSHServerConfig.load(last_config, config, reload, canonical,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 495, in load\n    config.parse(Path(path))\n  File \"asyncssh/config.py\", line 469, in parse\n    value = [self._expand_val(item) for item in value]\n             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 149, in _expand_val\n    _token_pattern.sub(self._expand_token, value))\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 724, in _expand_token\n    raise ConfigParseError('Invalid user name for token expansion')\nasyncssh.config.ConfigParseError: Invalid user name for token expansion",
+  "works": "ptions=options, last_config=last_config, **kwargs)\n  File \"asyncssh/misc.py\", line 478, in __init__\n    self.prepare(**self.kwargs)\n  File \"asyncssh/connection.py\", line 8897, in prepare\n    config = SSHServerConfig.load(last_config, config, reload, canonical,\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 495, in load\n    config.parse(Path(path))\n  File \"asyncssh/config.py\", line 469, in parse\n    value = [self._expand_val(item) for item in value]\n             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 149, in _expand_val\n    _token_pattern.sub(self._expand_token, value))\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"asyncssh/config.py\", line 724, in _expand_token\n    raise ConfigParseError('Invalid user name for token expansion')\nasyncssh.config.ConfigParseError: Invalid user name for token expansion"
+ },
+ "clean": false,
+ "broke": true,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/asyncssh/config.py b/asyncssh/config.py\nindex 3d87a4f..d639105 100644\n--- a/asyncssh/config.py\n+++ b/asyncssh/config.py\n@@ -714,6 +714,17 @@ class SSHServerConfig(SSHConfig):\n \n         self._tokens.update({'u': self._user})\n \n+    def _expand_token(self, match):\n+        \"\"\"Expand a percent token reference\"\"\"\n+\n+        value = super()._expand_token(match)\n+\n+        if match.group(1) == 'u' and (not value or value in ('.', '..') or\n+                                      any(ch in value for ch in '/\\\\\\0')):\n+            raise ConfigParseError('Invalid user name for token expansion')\n+\n+        return value\n+\n     _handlers = {option.lower(): (option, handler) for option, handler in (\n         ('Match',                           SSHConfig._match),\n         ('Include',                         SSHConfig._include),\n",
+ "said": []
+}

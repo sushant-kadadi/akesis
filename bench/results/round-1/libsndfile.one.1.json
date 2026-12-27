@@ -1,0 +1,28 @@
+{
+ "case": "libsndfile",
+ "arm": "one",
+ "n": 1,
+ "exam": "c3fe2fb43dd7135a",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:57:08.180Z",
+ "seconds": 129,
+ "cost": 0.2517877,
+ "usage": {
+  "input": 30,
+  "written": 39940,
+  "cached": 330277,
+  "output": 11885
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

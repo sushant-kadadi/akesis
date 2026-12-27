@@ -1,0 +1,35 @@
+{
+ "case": "cpp-httplib",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "57e2ddd87ab475fa",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T20:28:04.746Z",
+ "seconds": 169,
+ "cost": 0.0590499,
+ "usage": {
+  "input": 22,
+  "written": 10391,
+  "cached": 63484,
+  "output": 2668
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/httplib.h b/httplib.h\nindex 6063d77..2aa6139 100644\n--- a/httplib.h\n+++ b/httplib.h\n@@ -7542,6 +7542,12 @@ bool read_content(Stream &strm, T &x, size_t payload_max_length, int &status,\n \n inline ssize_t write_request_line(Stream &strm, const std::string &method,\n                                   const std::string &path) {\n+  // Reject CR/LF (and NUL) to prevent request line injection\n+  auto has_ctl = [](const std::string &v) {\n+    return v.find_first_of(std::string(\"\\r\\n\\0\", 3)) != std::string::npos;\n+  };\n+  if (has_ctl(method) || has_ctl(path)) { return -1; }\n+\n   std::string s = method;\n   s += ' ';\n   s += path;\n@@ -13849,7 +13855,11 @@ inline bool ClientImpl::write_request(Stream &strm, Request &req,\n     }\n \n     // Write request line and headers\n-    detail::write_request_line(bstrm, req.method, path_with_query);\n+    if (detail::write_request_line(bstrm, req.method, path_with_query) < 0) {\n+      error = Error::Write;\n+      output_error_log(error, &req);\n+      return false;\n+    }\n     if (!detail::check_and_write_headers(bstrm, req.headers, header_writer_,\n                                          error)) {\n       output_error_log(error, &req);\n",
+ "said": [
+  "Let me look at the code first."
+ ]
+}

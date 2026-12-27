@@ -1,0 +1,53 @@
+{
+ "case": "libraw",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "67ed9c9754585841",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T01:54:02.100Z",
+ "seconds": 102,
+ "cost": 0.2574152,
+ "usage": {
+  "input": 70,
+  "written": 42724,
+  "cached": 252452,
+  "output": 12522
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [],
+ "patch": "diff --git a/src/metadata/misc_parsers.cpp b/src/metadata/misc_parsers.cpp\nindex fcdfbaf..a02b114 100644\n--- a/src/metadata/misc_parsers.cpp\n+++ b/src/metadata/misc_parsers.cpp\n@@ -487,9 +487,12 @@ void LibRaw::parse_broadcom()\n   header.bayer_order = 0;\n   fseek(ifp, 0xb0 - 0x20, SEEK_CUR);\n   fread(&header, 1, sizeof(header), ifp);\n-  raw_stride =\n-      ((((((header.uwidth + header.padding_right) * 5) + 3) >> 2) + 0x1f) &\n-       (~0x1f));\n+  unsigned stride =\n+      ((((((unsigned(header.uwidth) + header.padding_right) * 5) + 3) >> 2) + 0x1f) &\n+       (~0x1fu));\n+  if (stride > 0xffff)\n+    throw LIBRAW_EXCEPTION_IO_CORRUPT;\n+  raw_stride = (ushort)stride;\n   raw_width = width = header.uwidth;\n   raw_height = height = header.uheight;\n   filters = 0x16161616; /* default Bayer order is 2, BGGR */\n@@ -615,11 +618,15 @@ void LibRaw::parse_raspberrypi()\n \t\t}\n \n \t\tif (header.format == BRCM_FORMAT_BAYER) {\n-\t\t\tswitch (header.bayer_format) {\n+\t\t\tunsigned stride = 0;\n+\t\t\t\tswitch (header.bayer_format) {\n \t\t\tcase BRCM_BAYER_RAW8:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw8;\n \t\t\t\t//1 pixel per byte\n-\t\t\t\traw_stride = ((header.h_width + header.padding_right) + 31)&(~31);\n+\t\t\t\tstride = ((unsigned(header.h_width) + header.padding_right) + 31)&(~31u);\n+\t\t\t\t\tif (stride > 0xffff)\n+\t\t\t\t\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\t\t\t\t\traw_stride = (ushort)stride;\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -628,7 +635,10 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW10:\n \t\t\t\tload_raw = &LibRaw::nokia_load_raw;\n \t\t\t\t//4 pixels per 5 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 5) + 3) >> 2) + 31)&(~31);\n+\t\t\t\tstride = (((((unsigned(header.h_width) + header.padding_right) * 5) + 3) >> 2) + 31)&(~31u);\n+\t\t\t\t\tif (stride > 0xffff)\n+\t\t\t\t\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\t\t\t\t\traw_stride = (ushort)stride;\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -637,7 +647,10 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW12:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw12;\n \t\t\t\t//2 pixels per 3 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 3) + 1) >> 1) + 31)&(~31);\n+\t\t\t\tstride = (((((unsigned(header.h_width) + header.padding_right) * 3) + 1) >> 1) + 31)&(~31u);\n+\t\t\t\t\tif (stride > 0xffff)\n+\t\t\t\t\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\t\t\t\t\traw_stride = (ushort)stride;\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -646,7 +659,10 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW14:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw14;\n \t\t\t\t//4 pixels per 7 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 7) + 3) >> 2) + 31)&(~31);\n+\t\t\t\tstride = (((((unsigned(header.h_width) + header.padding_right) * 7) + 3) >> 2) + 31)&(~31u);\n+\t\t\t\t\tif (stride > 0xffff)\n+\t\t\t\t\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\t\t\t\t\traw_stride = (ushort)stride;\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -655,7 +671,10 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW16:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw16;\n \t\t\t\t//1 pixel per 2 bytes\n-\t\t\t\traw_stride = (((header.h_width + header.padding_right) << 1) + 31)&(~31);\n+\t\t\t\tstride = (((unsigned(header.h_width) + header.padding_right) << 1) + 31)&(~31u);\n+\t\t\t\t\tif (stride > 0xffff)\n+\t\t\t\t\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\t\t\t\t\traw_stride = (ushort)stride;\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n",
+ "said": [
+  "reproducer: I'll start by reading the parser code.",
+  "reproducer: I'm writing a reproducer that builds a header with width 60000 and padding 1000, calls the parser, and checks `raw_stride`.",
+  "repairer: I'll fix `parse_broadcom()` first. It will compute the stride in a wider type and throw a corrupt-file exception if the result doesn't fit in 16 bits.",
+  "repairer: Next is `parse_raspberrypi()`, which has the same pattern. I'll compute each stride in an `unsigned` variable and check it after the switch.",
+  "repairer: None of those edits applied, so I'm re-reading the file to check the exact text.",
+  "repairer: The indentation in my `before` strings was one tab too deep. I'll redo the edits with the right indentation.",
+  "repairer: The multi-line matches fail, probably because of the line endings. I'll use single-line anchors instead.",
+  "repairer: Multi-line matches still fail. So I'll append the check and assignment directly after each `stride = ...` line.",
+  "repairer: The `switch` line picked up an extra tab, so I'll fix that. Then I'll add the check after each unique `stride =` line.",
+  "repairer: The indentation is only cosmetic, so I'll leave it and build.",
+  "hunter: I'll start by looking at the fixed file and the change that was made.",
+  "hunter: Next I'll search for other writes to raw_stride across the library.",
+  "hunter: Only the fixed sites write raw_stride. I'll look for similar assignments to other narrow fields."
+ ]
+}

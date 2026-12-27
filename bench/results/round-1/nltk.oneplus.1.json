@@ -1,0 +1,28 @@
+{
+ "case": "nltk",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "b19a14654cccaab7",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T16:39:35.404Z",
+ "seconds": 34,
+ "cost": 0.1142272,
+ "usage": {
+  "input": 24,
+  "written": 21280,
+  "cached": 134992,
+  "output": 4748
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

@@ -1,0 +1,28 @@
+{
+ "case": "glances",
+ "arm": "dependabot",
+ "n": 1,
+ "exam": "032f3b75c257cde1",
+ "model": null,
+ "at": "2026-12-26T19:37:21.070Z",
+ "seconds": 0,
+ "cost": 0,
+ "usage": null,
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "Traceback (most recent call last):\n  File \"/home/runner/work/akesis/akesis/bench/cases/glances/elsewhere.py\", line 3, in <module>\n    act(\"echo {{#cmdline}}{{{.}}} {{/cmdline}}\", {\"cmdline\": [\"job\", \"> four.txt\"]}); assert made(\"four.txt\") is None, \"an item in a list redirected output\"\n                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: an item in a list redirected output"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [],
+ "patch": "diff --git a/glances/actions.py b/glances/actions.py\nindex 5ea247b..dbb5e93 100644\n--- a/glances/actions.py\n+++ b/glances/actions.py\n@@ -20,6 +20,31 @@ except ImportError:\n else:\n     chevron_tag = True\n \n+# Characters that secure_popen interprets as shell operators.\n+# Mustache-rendered values must not contain these to prevent command injection.\n+_SHELL_OPERATORS = ('&&', '|', '>>', '>')\n+\n+\n+def _sanitize_mustache_dict(mustache_dict):\n+    \"\"\"Return a copy of mustache_dict with shell operators replaced by spaces.\n+\n+    This prevents command injection when user-controllable data (process names,\n+    container names, mount points, etc.) is rendered into action command lines\n+    via Mustache templates.\n+    \"\"\"\n+    if not mustache_dict:\n+        return mustache_dict\n+\n+    safe = {}\n+    for k, v in mustache_dict.items():\n+        if isinstance(v, str):\n+            for op in _SHELL_OPERATORS:\n+                v = v.replace(op, ' ')\n+            safe[k] = v\n+        else:\n+            safe[k] = v\n+    return safe\n+\n \n class GlancesActions:\n     \"\"\"This class manage action if an alert is reached.\"\"\"\n@@ -75,7 +100,9 @@ class GlancesActions:\n         for cmd in commands:\n             # Replace {{arg}} by the dict one (Thk to {Mustache})\n             if chevron_tag:\n-                cmd_full = chevron.render(cmd, mustache_dict)\n+                # Sanitize mustache values to prevent shell operator injection\n+                safe_dict = _sanitize_mustache_dict(mustache_dict)\n+                cmd_full = chevron.render(cmd, safe_dict)\n             else:\n                 cmd_full = cmd\n             # Execute the action\n",
+ "said": []
+}

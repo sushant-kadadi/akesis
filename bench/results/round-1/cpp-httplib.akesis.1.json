@@ -1,0 +1,55 @@
+{
+ "case": "cpp-httplib",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "57e2ddd87ab475fa",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T02:22:05.357Z",
+ "seconds": 594,
+ "cost": 0.3440842,
+ "usage": {
+  "input": 94,
+  "written": 68378,
+  "cached": 323512,
+  "output": 14060
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [
+  {
+   "file": "httplib.h",
+   "line": 11644,
+   "why": "Weak candidate. The server writes res.headers with header_writer_ and no check, unlike the client's check_and_write_headers. CR/LF is only rejected if the app uses set_header(), set_redirect() or set_content(). An app that puts values straight into the public res.headers multimap, or a post_routing_handler that does, can inject CR/LF into the response. Library code does not reach this with remote input by itself, so it only matters if an app copies untrusted data into res.headers directly."
+  }
+ ],
+ "patch": "diff --git a/httplib.h b/httplib.h\nindex 6063d77..e0c2779 100644\n--- a/httplib.h\n+++ b/httplib.h\n@@ -7542,6 +7542,16 @@ bool read_content(Stream &strm, T &x, size_t payload_max_length, int &status,\n \n inline ssize_t write_request_line(Stream &strm, const std::string &method,\n                                   const std::string &path) {\n+  // Reject control characters (CR, LF, NUL, ...) to prevent request line\n+  // injection through the method or the request target.\n+  auto has_ctl = [](const std::string &v) {\n+    return std::any_of(v.begin(), v.end(), [](char c) {\n+      auto u = static_cast<unsigned char>(c);\n+      return u < 0x20 || u == 0x7f;\n+    });\n+  };\n+  if (has_ctl(method) || has_ctl(path)) { return -1; }\n+\n   std::string s = method;\n   s += ' ';\n   s += path;\n@@ -11631,7 +11641,11 @@ inline bool Server::write_response_core(Stream &strm, bool close_connection,\n   // Response line and headers\n   detail::BufferStream bstrm;\n   if (!detail::write_response_line(bstrm, res.status)) { return false; }\n-  if (header_writer_(bstrm, res.headers) <= 0) { return false; }\n+  auto write_error = Error::Success;\n+  if (!detail::check_and_write_headers(bstrm, res.headers, header_writer_,\n+                                       write_error)) {\n+    return false;\n+  }\n \n   // Combine small body with headers to reduce write syscalls\n   if (req.method != \"HEAD\" && !res.body.empty() && !res.content_provider_) {\n@@ -13849,7 +13863,11 @@ inline bool ClientImpl::write_request(Stream &strm, Request &req,\n     }\n \n     // Write request line and headers\n-    detail::write_request_line(bstrm, req.method, path_with_query);\n+    if (detail::write_request_line(bstrm, req.method, path_with_query) < 0) {\n+      error = Error::Write;\n+      output_error_log(error, &req);\n+      return false;\n+    }\n     if (!detail::check_and_write_headers(bstrm, req.headers, header_writer_,\n                                          error)) {\n       output_error_log(error, &req);\n",
+ "said": [
+  "investigator: I'll start by searching for write_request_line in the source.",
+  "reproducer: I'll read the request-line writer and its callers first.",
+  "reproducer: I'll write a repro. It sends a path containing CRLF through a local server and checks whether the injected header arrives.",
+  "repairer: I'll start by reading the code near the reported site.",
+  "repairer: The client path validates headers in `check_and_write_headers`, and the server path skips that check. I'll make the server use the same checked writer, so nothing is sent if validation fails.",
+  "hunter: I'll start by reading the recorded change."
+ ]
+}

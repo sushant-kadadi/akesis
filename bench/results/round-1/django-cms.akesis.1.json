@@ -1,0 +1,95 @@
+{
+ "case": "django-cms",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "920e2e5f042cff0c",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T23:19:27.865Z",
+ "seconds": 232,
+ "cost": 0.7630077,
+ "usage": {
+  "input": 158,
+  "written": 178325,
+  "cached": 818392,
+  "output": 23504
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok"
+ ],
+ "hunted": [
+  {
+   "file": "cms/views.py",
+   "line": 337,
+   "why": "In render_object_endpoint (edit and preview endpoints), the generic-model branch loads any object by the user-supplied content_type_id and object_id. It checks no permission, only the staff login on the admin URL. It then hands the object to the registered render_func. That function can be a third-party renderer, or the test app's render_example_content, which calls detail_view and renders unpublished objects to staff. The PageContent branch is protected because render_page() applies page-view permissions. The structure endpoint now has `_can_change_placeholder_object`, but this branch was not given it. Any staff user can therefore view or edit-render any toolbar-enabled model they have no change or view permission on."
+  },
+  {
+   "file": "cms/admin/settingsadmin.py",
+   "line": 83,
+   "why": "The get_toolbar endpoint (staff-only) takes obj_type and obj_id from GET. RequestToolbarForm (cms/admin/forms.py:1546-1550) loads the object with admin_manager or objects, with no permission check. The object is then attached with request.toolbar.set_object(attached_obj) and the toolbar HTML is returned. This is the same bug as in render_object_endpoint, in a sibling path. For PageContent there is no user_can_view_page check, and for generic models there is no change or view check. The toolbar discloses the object's edit/preview/structure URLs and model/pk. For a PageContent it also discloses the page's in_navigation state, its template choice, its parent id, and its language. A staff user who cannot view a restricted page can read this. The same object-level check used in cms/views.py (user_can_view_page for PageContent, _can_change_placeholder_object or the view perm for other models) is missing here."
+  },
+  {
+   "file": "cms/admin/placeholderadmin.py",
+   "line": 870,
+   "why": "move_plugin with move_a_copy loads the source plugin by the user-supplied plugin_id (_get_plugin_from_id, line 741). _paste_plugin only checks add permission on the TARGET placeholder and never checks the source plugin's placeholder. A staff user can paste a copy of a plugin from a placeholder they cannot change and get its content back in the response from get_plugin_tree. copy_plugins and _add_plugins_from_placeholder do check source-side permission, so this sibling path is missing it."
+  },
+  {
+   "file": "cms/admin/placeholderadmin.py",
+   "line": 930,
+   "why": "_paste_placeholder takes plugin.placeholder_ref.get_plugins_list() from a PlaceholderPlugin loaded by the user-supplied plugin_id. It only checks add permission on the target placeholder and the target's check_source. It does not check that the user may access the plugin's own placeholder. The copied plugins and their content come back in the response, so a user can read content they have no permission for."
+  }
+ ],
+ "patch": "diff --git a/cms/admin/placeholderadmin.py b/cms/admin/placeholderadmin.py\nindex 1523a79..9ea9821 100644\n--- a/cms/admin/placeholderadmin.py\n+++ b/cms/admin/placeholderadmin.py\n@@ -867,7 +867,11 @@ class PlaceholderAdmin(BaseEditableAdminMixin, admin.ModelAdmin):\n                       target_placeholder, target_position, target_parent=None):\n         plugins = [plugin] + list(plugin.get_descendants())\n \n-        if not self.has_copy_from_clipboard_permission(request, target_placeholder, plugins):\n+        if not self.has_copy_from_placeholder_permission(request, plugin.placeholder, target_placeholder, plugins):\n+            message = _(\"You have no permission to paste this plugin\")\n+            raise PermissionDenied(message)\n+\n+        if not plugin.placeholder.check_source(request.user):\n             message = _(\"You have no permission to paste this plugin\")\n             raise PermissionDenied(message)\n \n@@ -927,7 +931,12 @@ class PlaceholderAdmin(BaseEditableAdminMixin, admin.ModelAdmin):\n                            target_placeholder, target_position):\n         plugins = plugin.placeholder_ref.get_plugins_list()\n \n-        if not self.has_copy_from_clipboard_permission(request, target_placeholder, plugins):\n+        # The reference plugin itself lives in the source placeholder (usually the clipboard)\n+        if not self.has_copy_from_placeholder_permission(request, plugin.placeholder, target_placeholder, plugins):\n+            message = _(\"You have no permission to paste this placeholder\")\n+            raise PermissionDenied(message)\n+\n+        if not plugin.placeholder.check_source(request.user):\n             message = _(\"You have no permission to paste this placeholder\")\n             raise PermissionDenied(message)\n \ndiff --git a/cms/admin/settingsadmin.py b/cms/admin/settingsadmin.py\nindex 5951df9..785ba62 100644\n--- a/cms/admin/settingsadmin.py\n+++ b/cms/admin/settingsadmin.py\n@@ -6,6 +6,7 @@ from urllib.parse import urlparse\n from django.contrib import admin\n from django.db import transaction\n from django.http import (\n+    Http404,\n     HttpResponse,\n     HttpResponseBadRequest,\n     HttpResponseRedirect,\n@@ -21,6 +22,8 @@ from cms.admin.forms import RequestToolbarForm\n from cms.models import UserSettings\n from cms.models.contentmodels import PageContent\n from cms.utils.page import get_page_from_request\n+from cms.utils.page_permissions import user_can_view_page\n+from cms.utils.permissions import get_model_permission_codename\n from cms.utils.urlutils import admin_reverse\n \n \n@@ -71,6 +74,7 @@ class SettingsAdmin(admin.ModelAdmin):\n \n     def get_toolbar(self, request):\n         from cms.toolbar.toolbar import CMSToolbar\n+        from cms.views import _can_change_placeholder_object\n \n         form = RequestToolbarForm(request.GET or None)\n \n@@ -81,6 +85,20 @@ class SettingsAdmin(admin.ModelAdmin):\n         cms_path = form_data.get('cms_path') or request.path_info\n         origin_url = urlparse(cms_path)\n         attached_obj = form_data.get('attached_obj')\n+        if attached_obj is not None:\n+            # The form loads the object by user-supplied id without any\n+            # permission check, so enforce object-level permissions here.\n+            if isinstance(attached_obj, PageContent):\n+                can_access = user_can_view_page(request.user, attached_obj.page)\n+            else:\n+                can_access = _can_change_placeholder_object(request.user, attached_obj)\n+                if not can_access:\n+                    view_perm = get_model_permission_codename(type(attached_obj), \"view\")\n+                    can_access = (\n+                        request.user.has_perm(view_perm) or request.user.has_perm(view_perm, attached_obj)\n+                    )\n+            if not can_access:\n+                raise Http404\n         if isinstance(attached_obj, PageContent):\n             current_page = attached_obj.page\n         else:\ndiff --git a/cms/views.py b/cms/views.py\nindex 3a4895d..d685221 100644\n--- a/cms/views.py\n+++ b/cms/views.py\n@@ -48,6 +48,7 @@ from cms.utils.i18n import (\n )\n from cms.utils.page import get_page_from_request\n from cms.utils.page_permissions import user_can_view_page\n+from cms.utils.permissions import get_model_permission_codename\n from cms.utils.placeholder import get_declared_placeholders_for_obj, get_placeholder_conf\n \n \n@@ -246,6 +247,15 @@ def login(request):\n     return HttpResponseRedirect(redirect_to)\n \n \n+def _can_change_placeholder_object(user, obj):\n+    # Mirrors Placeholder.has_change_permission at the object level\n+    has_permission = getattr(obj, \"has_placeholder_change_permission\", None)\n+    if has_permission is not None:\n+        return has_permission(user)\n+    change_perm = get_model_permission_codename(type(obj), \"change\")\n+    return user.has_perm(change_perm) or user.has_perm(change_perm, obj)\n+\n+\n def render_object_structure(request, content_type_id, object_id):\n     try:\n         content_type = ContentType.objects.get_for_id(content_type_id)\n@@ -264,6 +274,8 @@ def render_object_structure(request, content_type_id, object_id):\n                 raise Http404\n         else:\n             content_type_obj = content_type.get_object_for_this_type(pk=object_id)\n+            if not _can_change_placeholder_object(request.user, content_type_obj):\n+                raise Http404\n     except ObjectDoesNotExist as err:\n         raise Http404 from err\n \n@@ -323,6 +335,16 @@ def render_object_endpoint(request, content_type_id, object_id, require_editable\n                     return _handle_no_apphook(request)\n         else:\n             content_type_obj = content_type.get_object_for_this_type(pk=object_id)\n+            # Generic models need their own object-level permission check:\n+            # change permission to edit, change or view permission to preview.\n+            can_access = _can_change_placeholder_object(request.user, content_type_obj)\n+            if not can_access and not require_editable:\n+                view_perm = get_model_permission_codename(model, \"view\")\n+                can_access = (\n+                    request.user.has_perm(view_perm) or request.user.has_perm(view_perm, content_type_obj)\n+                )\n+            if not can_access:\n+                raise Http404\n     except ObjectDoesNotExist as err:\n         raise Http404 from err\n \n",
+ "said": [
+  "reproducer: I'm checking how the test environment gets configured so the program can run.",
+  "reproducer: Next I'll try running a test-style program directly and see what environment it gets.",
+  "reproducer: I'll write a program that configures settings itself, builds an in-memory database, and calls the endpoint as a low-privilege staff user.",
+  "reproducer: The program fails for the reason in the advisory, so I'm submitting it.",
+  "repairer: I'll add a helper in `cms/views.py` that mirrors `Placeholder.has_change_permission`, then call it from the non-PageContent branch.",
+  "hunter: I'll start by reading the fixed change.",
+  "hunter: Next I'll read the views and look at the other places that load a generic object by content type.",
+  "hunter: The generic branch in `render_object_endpoint` (line 337) has the same shape. I'll check how it's routed and whether the render function does any permission check.",
+  "hunter: I'll start by reading the fix in cms/views.py.",
+  "hunter: I'll read the other places that load an object by user-supplied id, starting with the earlier part of cms/views.py.",
+  "hunter: Both branches in views.py already have checks. Next I'll check who uses `RequestToolbarForm`, the `edit_field` mixin, and the PageContent render path.",
+  "hunter: The PageContent branch of `render_object_endpoint` has no explicit check. I'll look at settingsadmin and the page rendering code to see whether one happens later.",
+  "hunter: Next I'll check what the toolbar exposes through `set_object`, and where `FrontendEditableAdminMixin` is used.",
+  "hunter: `get_toolbar` attaches a user-supplied object without a permission check. I'll read what the page toolbar renders for it.",
+  "hunter: I'll start by reading the fixed file around the handled line.",
+  "hunter: Next I'll search the rest of cms for other places that load an object by a user-supplied content type and id.",
+  "hunter: Now I'll check the toolbar form and other spots that take a content type or object id, such as the placeholder admin.",
+  "hunter: Several of these need a closer read: the form, the placeholder admin lookups and `admin/utils.py`.",
+  "hunter: I'll look at how the placeholder admin views at lines 480–560, 760–800 and 1160–1260 use those lookups.",
+  "hunter: Line 745 in `move_plugin` fetches a placeholder by id, so I'll read the surrounding code to see where its permission check happens.",
+  "hunter: `_paste_plugin` and `_paste_placeholder` only check the target placeholder, so I'll read `_cut_plugin` and `delete_plugin` next.",
+  "hunter: The paste paths lack a source-side check. Before reporting them I'll look at `edit_field` and the other id-taking endpoints.",
+  "hunter: `edit_field` checks permission before it builds the form. Next I'll check where else `RequestToolbarForm` is used.",
+  "hunter: The form's only caller is the settings admin, which is already handled. I'll read the start of `views.py` to check its other views.",
+  "hunter: I found two real cases in `cms/admin/placeholderadmin.py`: `_paste_plugin` and `_paste_placeholder` (both used by `move_plugin`). I'm submitting those two.",
+  "repairer: Now I'll look at has_copy_from_clipboard_permission and how copy_plugins checks the source."
+ ]
+}

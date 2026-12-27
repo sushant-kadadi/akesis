@@ -1,0 +1,36 @@
+{
+ "case": "libraw",
+ "arm": "one",
+ "n": 1,
+ "exam": "67ed9c9754585841",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:52:49.086Z",
+ "seconds": 27,
+ "cost": 0.06761980000000001,
+ "usage": {
+  "input": 22,
+  "written": 11148,
+  "cached": 65358,
+  "output": 3317
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/src/metadata/misc_parsers.cpp b/src/metadata/misc_parsers.cpp\nindex fcdfbaf..d3b6816 100644\n--- a/src/metadata/misc_parsers.cpp\n+++ b/src/metadata/misc_parsers.cpp\n@@ -487,9 +487,13 @@ void LibRaw::parse_broadcom()\n   header.bayer_order = 0;\n   fseek(ifp, 0xb0 - 0x20, SEEK_CUR);\n   fread(&header, 1, sizeof(header), ifp);\n-  raw_stride =\n-      ((((((header.uwidth + header.padding_right) * 5) + 3) >> 2) + 0x1f) &\n+  unsigned stride =\n+      ((((((unsigned(header.uwidth) + header.padding_right) * 5) + 3) >> 2) +\n+        0x1f) &\n        (~0x1f));\n+  if (stride > 0xffff) // does not fit into raw_stride\n+    throw LIBRAW_EXCEPTION_IO_CORRUPT;\n+  raw_stride = stride;\n   raw_width = width = header.uwidth;\n   raw_height = height = header.uheight;\n   filters = 0x16161616; /* default Bayer order is 2, BGGR */\n@@ -554,6 +558,13 @@ void LibRaw::get_timestamp(int reversed)\n }\n \n #ifdef USE_6BY9RPI\n+static unsigned short rpi_stride(int stride)\n+{\n+\tif (stride < 0 || stride > 0xffff) // does not fit into raw_stride\n+\t\tthrow LIBRAW_EXCEPTION_IO_CORRUPT;\n+\treturn (unsigned short)stride;\n+}\n+\n void LibRaw::parse_raspberrypi()\n {\n \t//This structure is at offset 0xB0 from the 'BRCM' ident.\n@@ -619,7 +630,7 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW8:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw8;\n \t\t\t\t//1 pixel per byte\n-\t\t\t\traw_stride = ((header.h_width + header.padding_right) + 31)&(~31);\n+\t\t\t\traw_stride = rpi_stride(((header.h_width + header.padding_right) + 31)&(~31));\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -628,7 +639,7 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW10:\n \t\t\t\tload_raw = &LibRaw::nokia_load_raw;\n \t\t\t\t//4 pixels per 5 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 5) + 3) >> 2) + 31)&(~31);\n+\t\t\t\traw_stride = rpi_stride((((((header.h_width + header.padding_right) * 5) + 3) >> 2) + 31)&(~31));\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -637,7 +648,7 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW12:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw12;\n \t\t\t\t//2 pixels per 3 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 3) + 1) >> 1) + 31)&(~31);\n+\t\t\t\traw_stride = rpi_stride((((((header.h_width + header.padding_right) * 3) + 1) >> 1) + 31)&(~31));\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -646,7 +657,7 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW14:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw14;\n \t\t\t\t//4 pixels per 7 bytes\n-\t\t\t\traw_stride = (((((header.h_width + header.padding_right) * 7) + 3) >> 2) + 31)&(~31);\n+\t\t\t\traw_stride = rpi_stride((((((header.h_width + header.padding_right) * 7) + 3) >> 2) + 31)&(~31));\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n@@ -655,7 +666,7 @@ void LibRaw::parse_raspberrypi()\n \t\t\tcase BRCM_BAYER_RAW16:\n \t\t\t\tload_raw = &LibRaw::rpi_load_raw16;\n \t\t\t\t//1 pixel per 2 bytes\n-\t\t\t\traw_stride = (((header.h_width + header.padding_right) << 1) + 31)&(~31);\n+\t\t\t\traw_stride = rpi_stride((((header.h_width + header.padding_right) << 1) + 31)&(~31));\n \t\t\t\twidth = header.h_width;\n \t\t\t\traw_height = height = header.h_height;\n \t\t\t\tis_raw = 1;\n",
+ "said": [
+  "Now define the helper as a file-local static function before parse_raspberrypi.",
+  "Quick test of the parser directly."
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "case": "libsndfile",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "c3fe2fb43dd7135a",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T20:00:16.733Z",
+ "seconds": 162,
+ "cost": 0.4001065,
+ "usage": {
+  "input": 46,
+  "written": 58494,
+  "cached": 775895,
+  "output": 17619
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

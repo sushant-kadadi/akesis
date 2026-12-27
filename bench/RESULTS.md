@@ -60,4 +60,4 @@ The checks weren't changed after seeing any of this.
 - **It went past its own stopping point.** The reason and the timing are at the [end of the rule](RULE.md#going-past-the-stopping-point).
 - **The cases were picked because a first fix was incomplete.** They show how well a contestant finishes such a fix, not how often fixes are incomplete.
 - **The models may have seen the real fixes in training.** Trust the gap more than the level.
-- **Raw attempts aren't published.** They cover real projects, and an AI fix can point to a bug that is still open. Those need to be checked and reported privately first.
+- **Every score is published, and most of the raw attempts.** All 48 are in [`results/round-1`](results/README.md), so you can work out the table yourself. Nine attempts have the score but not the change yet, because they are still being cleared.

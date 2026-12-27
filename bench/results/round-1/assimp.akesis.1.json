@@ -1,0 +1,28 @@
+{
+ "case": "assimp",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "1a4f6ef73cb57536",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T02:31:49.604Z",
+ "seconds": 237,
+ "cost": 1.0687067,
+ "usage": {
+  "input": 138,
+  "written": 257699,
+  "cached": 1608032,
+  "output": 26338
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

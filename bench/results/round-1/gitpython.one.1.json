@@ -1,0 +1,33 @@
+{
+ "case": "gitpython",
+ "arm": "one",
+ "n": 1,
+ "exam": "30001aea6fe8b7ed",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:37:55.580Z",
+ "seconds": 27,
+ "cost": 0.043366800000000004,
+ "usage": {
+  "input": 12,
+  "written": 10903,
+  "cached": 32853,
+  "output": 1280
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/git/cmd.py b/git/cmd.py\nindex 2a4f360..eff269a 100644\n--- a/git/cmd.py\n+++ b/git/cmd.py\n@@ -916,6 +916,9 @@ class Git(metaclass=_GitMeta):\n         Windows might create config files containing paths with backslashes, but git\n         stops liking them as it will escape the backslashes. Hence we undo the escaping\n         just to be sure.\n+\n+        Environment variables in the URL are deliberately *not* expanded, since URLs\n+        may be attacker-controlled and expansion could disclose secrets.\n         \"\"\"\n         if is_cygwin is None:\n             is_cygwin = cls.is_cygwin()\n@@ -923,7 +926,6 @@ class Git(metaclass=_GitMeta):\n         if is_cygwin:\n             url = cygpath(url)\n         else:\n-            url = os.path.expandvars(url)\n             if url.startswith(\"~\"):\n                 url = os.path.expanduser(url)\n             url = url.replace(\"\\\\\\\\\", \"\\\\\").replace(\"\\\\\", \"/\")\n",
+ "said": []
+}

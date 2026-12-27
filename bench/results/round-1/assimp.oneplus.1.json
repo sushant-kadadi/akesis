@@ -1,0 +1,28 @@
+{
+ "case": "assimp",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "1a4f6ef73cb57536",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T20:06:39.950Z",
+ "seconds": 43,
+ "cost": 0.1269836,
+ "usage": {
+  "input": 22,
+  "written": 23767,
+  "cached": 139521,
+  "output": 5357
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "clean": true,
+ "broke": false,
+ "heldBack": true
+}

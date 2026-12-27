@@ -1,0 +1,35 @@
+{
+ "case": "glances",
+ "arm": "one",
+ "n": 1,
+ "exam": "032f3b75c257cde1",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:38:04.209Z",
+ "seconds": 33,
+ "cost": 0.0388317,
+ "usage": {
+  "input": 10,
+  "written": 8070,
+  "cached": 17667,
+  "output": 1687
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/glances/actions.py b/glances/actions.py\nindex 5ea247b..1fed732 100644\n--- a/glances/actions.py\n+++ b/glances/actions.py\n@@ -8,6 +8,8 @@\n \n \"\"\"Manage on alert actions.\"\"\"\n \n+import re\n+\n from glances.logger import logger\n from glances.secure import secure_popen\n from glances.timer import Timer\n@@ -21,6 +23,20 @@ else:\n     chevron_tag = True\n \n \n+def _escape_for_secure_popen(value):\n+    \"\"\"Neutralize the characters that secure_popen treats as operators (&&, |, >).\n+\n+    Used on the values rendered in the action templates, to avoid command injection.\n+    \"\"\"\n+    if isinstance(value, str):\n+        return re.sub(r'&{2,}|[|>]', ' ', value)\n+    if isinstance(value, dict):\n+        return {k: _escape_for_secure_popen(v) for k, v in value.items()}\n+    if isinstance(value, (list, tuple)):\n+        return [_escape_for_secure_popen(v) for v in value]\n+    return value\n+\n+\n class GlancesActions:\n     \"\"\"This class manage action if an alert is reached.\"\"\"\n \n@@ -75,7 +91,7 @@ class GlancesActions:\n         for cmd in commands:\n             # Replace {{arg}} by the dict one (Thk to {Mustache})\n             if chevron_tag:\n-                cmd_full = chevron.render(cmd, mustache_dict)\n+                cmd_full = chevron.render(cmd, _escape_for_secure_popen(mustache_dict))\n             else:\n                 cmd_full = cmd\n             # Execute the action\n",
+ "said": [
+  "I'll sanitize the values before they are rendered into the template. The sanitizer will also handle nested dicts and lists, because the stat dictionaries can contain them."
+ ]
+}

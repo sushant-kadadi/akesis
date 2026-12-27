@@ -1,0 +1,62 @@
+{
+ "case": "asyncssh",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "15f5b880730cb096",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T23:26:24.824Z",
+ "seconds": 384,
+ "cost": 0.34752520000000003,
+ "usage": {
+  "input": 100,
+  "written": 78946,
+  "cached": 299202,
+  "output": 12004
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "recated and support will be removed in a future release. Use a more modern signature algorithm.\n  def __init__(self, pyca_key: PyCAKey, params: dsa.DSAParameterNumbers,\nasyncssh/crypto/dsa.py:39: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.\n  pub: dsa.DSAPublicNumbers,\nasyncssh/crypto/dsa.py:40: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.\n  priv: Optional[dsa.DSAPrivateNumbers] = None):\nTraceback (most recent call last):\n  File \"/home/runner/work/akesis/akesis/bench/cases/asyncssh/elsewhere.py\", line 7, in <module>\n    assert not login(\"${AK_PROBE}\"), \"a name was filled in from the server's environment\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: a name was filled in from the server's environment"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [
+  {
+   "file": "asyncssh/config.py",
+   "line": 720,
+   "why": "The new `%u` check rejects '.', '..', '/', '\\\\' and NUL, but it still allows a leading '~'. Remote-supplied usernames reach `%u` through `SSHServerConfig`, then `_percent_expand` for `AuthorizedKeysFile`, then `read_authorized_keys`, then `misc.open_file`. `open_file` calls `Path(filename).expanduser()`. If the template starts with `%u`, for example `%u` or `%u/authorized_keys`, a client name like `~root` expands to `~root/authorized_keys`. That is root's home directory, so the client picks which file supplies the trust data. The check should also reject a leading '~', or the expanded path should be contained or normalized. I did not report any other site. The client-side tokens (`%h`, `%r`, `%u`) come from the local caller or local config, not from a remote peer. The `Include` handler does no token expansion."
+  }
+ ],
+ "patch": "diff --git a/asyncssh/config.py b/asyncssh/config.py\nindex 3d87a4f..56a9c29 100644\n--- a/asyncssh/config.py\n+++ b/asyncssh/config.py\n@@ -714,6 +714,17 @@ class SSHServerConfig(SSHConfig):\n \n         self._tokens.update({'u': self._user})\n \n+    def _expand_token(self, match):\n+        \"\"\"Expand a percent token reference\"\"\"\n+\n+        if match.group(1) == 'u' and (self._user in ('.', '..') or\n+                                      self._user.startswith('~') or\n+                                      any(c in self._user\n+                                          for c in ('/', '\\\\', '\\0'))):\n+            raise ConfigParseError('Invalid user name for token expansion')\n+\n+        return super()._expand_token(match)\n+\n     _handlers = {option.lower(): (option, handler) for option, handler in (\n         ('Match',                           SSHConfig._match),\n         ('Include',                         SSHConfig._include),\n",
+ "said": [
+  "investigator: I'll start by searching for where `%u` is expanded in the config code.",
+  "investigator: The `%u` token comes straight from `self._user`. Next I'll check where `_expand_val` is called, and where the server reload passes in the username.",
+  "reproducer: I'll start by reading the config code where the `%u` token is expanded.",
+  "reproducer: I'm writing the reproducer now. It starts a local server with `AuthorizedKeysFile <dir>/authorized_keys/%u`, then logs in with a traversal username.",
+  "reproducer: The reproducer fails on the current code for the reason in the advisory, so I'm submitting it.",
+  "repairer: The empty-username check is wrong. At `listen()` time there's no username yet, so that check rejects a valid config. I'm removing it.",
+  "hunter: I'll start by looking at the fix in config.py and how the percent-token expansion works.",
+  "hunter: Now I'll check where remote-supplied names are turned into paths elsewhere in the library.",
+  "hunter: Server config only has `%u`. Next I'll check how the connection code loads authorized keys and builds other paths from names.",
+  "hunter: I'll start by looking at the fix in config.py and where percent-token expansion is used.",
+  "hunter: Next I'll check how the username is used in other places that build paths."
+ ]
+}

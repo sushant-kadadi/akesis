@@ -1,0 +1,44 @@
+{
+ "case": "trestle",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "19ac452531504981",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T01:37:36.269Z",
+ "seconds": 75,
+ "cost": 0.1948417,
+ "usage": {
+  "input": 50,
+  "written": 44534,
+  "cached": 140967,
+  "output": 6931
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [],
+ "patch": "diff --git a/trestle/core/commands/author/jinja.py b/trestle/core/commands/author/jinja.py\nindex 8e6b0a5..e8a3159 100644\n--- a/trestle/core/commands/author/jinja.py\n+++ b/trestle/core/commands/author/jinja.py\n@@ -20,10 +20,10 @@ import logging\n import operator\n import pathlib\n import re\n-import uuid\n from typing import Any, Dict, Optional\n \n-from jinja2 import ChoiceLoader, DictLoader, Environment, FileSystemLoader, Template\n+from jinja2 import FileSystemLoader, Template\n+from jinja2.sandbox import SandboxedEnvironment\n \n from ruamel.yaml import YAML\n \n@@ -191,7 +191,7 @@ class JinjaCmd(CommandPlusDocs):\n     ) -> int:\n         \"\"\"Run jinja over an input file with additional booleans.\"\"\"\n         template_folder = pathlib.Path.cwd()\n-        jinja_env = Environment(\n+        jinja_env = SandboxedEnvironment(\n             loader=FileSystemLoader(template_folder), extensions=extensions(), trim_blocks=True, autoescape=True\n         )\n         template = jinja_env.get_template(str(r_input_file))\n@@ -279,7 +279,7 @@ class JinjaCmd(CommandPlusDocs):\n \n                 control_writer = DocsControlWriter()\n \n-                jinja_env = Environment(\n+                jinja_env = SandboxedEnvironment(\n                     loader=FileSystemLoader(template_folder), extensions=extensions(), trim_blocks=True, autoescape=True\n                 )\n                 template = jinja_env.get_template(str(r_input_file))\n@@ -299,25 +299,9 @@ class JinjaCmd(CommandPlusDocs):\n     @staticmethod\n     def render_template(template: Template, lut: Dict[str, Any], template_folder: pathlib.Path) -> str:\n         \"\"\"Render template.\"\"\"\n-        new_output = template.render(**lut)\n-        output = ''\n-        # This recursion allows nesting within expressions (e.g. an expression can contain jinja templates).\n-        error_countdown = JinjaCmd.max_recursion_depth\n-        while new_output != output and error_countdown > 0:\n-            error_countdown = error_countdown - 1\n-            output = new_output\n-            random_name = uuid.uuid4()  # Should be random and not used.\n-            dict_loader = DictLoader({str(random_name): new_output})\n-            jinja_env = Environment(\n-                loader=ChoiceLoader([dict_loader, FileSystemLoader(template_folder)]),\n-                extensions=extensions(),\n-                autoescape=True,\n-                trim_blocks=True,\n-            )\n-            template = jinja_env.get_template(str(random_name))\n-            new_output = template.render(**lut)\n-\n-        return output\n+        # Rendered output is never re-compiled as a template, so values from the data (SSP, LUT, etc.)\n+        # cannot be evaluated as jinja code.\n+        return template.render(**lut)\n \n \n def _number_captions(md_body: str) -> str:\n",
+ "said": [
+  "investigator: I'll open the file named in the advisory to check the code.",
+  "reproducer: I'll call `render_template` directly with a data value that holds a template expression. This checks whether that data gets evaluated.",
+  "repairer: I'll switch all three environments to `SandboxedEnvironment`. That blocks access to attributes such as `__init__` and `__globals__`.",
+  "hunter: I'll start by reading the fixed file."
+ ]
+}

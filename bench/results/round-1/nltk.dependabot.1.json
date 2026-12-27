@@ -1,0 +1,28 @@
+{
+ "case": "nltk",
+ "arm": "dependabot",
+ "n": 1,
+ "exam": "b19a14654cccaab7",
+ "model": null,
+ "at": "2026-12-26T16:38:30.350Z",
+ "seconds": 0,
+ "cost": 0,
+ "usage": null,
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "('made', 14) ValueError\n\nTraceback (most recent call last):\n  File \"/home/runner/work/akesis/akesis/bench/cases/nltk/elsewhere.py\", line 8, in <module>\n    print(there, missing); assert there == missing, \"the answer differs for a file that exists\"\n                                  ^^^^^^^^^^^^^^^^\nAssertionError: the answer differs for a file that exists"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [],
+ "patch": "diff --git a/nltk/corpus/reader/util.py b/nltk/corpus/reader/util.py\nindex 6f04945..858f6fe 100644\n--- a/nltk/corpus/reader/util.py\n+++ b/nltk/corpus/reader/util.py\n@@ -21,6 +21,7 @@ from nltk.data import (\n     ZipFilePathPointer,\n )\n from nltk.internals import slice_bounds\n+from nltk.pathsec import open as _secure_open\n from nltk.tokenize import wordpunct_tokenize\n from nltk.util import AbstractLazySequence, LazyConcatenation, LazySubsequence\n \n@@ -209,10 +210,10 @@ class StreamBackedCorpusView(AbstractLazySequence):\n             self._stream = self._fileid.open(self._encoding)\n         elif self._encoding:\n             self._stream = SeekableUnicodeStreamReader(\n-                open(self._fileid, \"rb\"), self._encoding\n+                _secure_open(self._fileid, \"rb\"), self._encoding\n             )\n         else:\n-            self._stream = open(self._fileid, \"rb\")\n+            self._stream = _secure_open(self._fileid, \"rb\")\n \n     def close(self):\n         \"\"\"\n@@ -724,20 +725,46 @@ def find_corpus_fileids(root, regexp):\n         items = [name for name in fileids if re.match(regexp, name)]\n         return sorted(items)\n \n-    # Find fileids in a directory: use os.walk to search all (proper\n-    # or symlinked) subdirectories, and match paths against the regexp.\n+    # Find fileids in a directory: use os.walk to search subdirectories,\n+    # but do not descend into symlinked directories that resolve outside\n+    # the corpus root.\n     elif isinstance(root, FileSystemPathPointer):\n         items = []\n+        resolved_root = os.path.realpath(root.path)\n+\n         for dirname, subdirs, fileids in os.walk(root.path):\n+            dirname_real = os.path.realpath(dirname)\n+            try:\n+                if os.path.commonpath([resolved_root, dirname_real]) != resolved_root:\n+                    subdirs[:] = []\n+                    continue\n+            except ValueError:\n+                subdirs[:] = []\n+                continue\n+\n+            pruned_subdirs = []\n+            for subdir in subdirs:\n+                full_subdir = os.path.join(dirname, subdir)\n+                subdir_real = os.path.realpath(full_subdir)\n+                try:\n+                    inside_root = (\n+                        os.path.commonpath([resolved_root, subdir_real])\n+                        == resolved_root\n+                    )\n+                except ValueError:\n+                    inside_root = False\n+\n+                if inside_root and subdir != \".svn\":\n+                    pruned_subdirs.append(subdir)\n+\n+            subdirs[:] = pruned_subdirs\n+\n             prefix = \"\".join(\"%s/\" % p for p in _path_from(root.path, dirname))\n             items += [\n                 prefix + fileid\n                 for fileid in fileids\n                 if re.match(regexp, prefix + fileid)\n             ]\n-            # Don't visit svn directories:\n-            if \".svn\" in subdirs:\n-                subdirs.remove(\".svn\")\n         return sorted(items)\n \n     # HuggingFace PathPointer: delegate to its fileids() method (duck typing,\n",
+ "said": []
+}

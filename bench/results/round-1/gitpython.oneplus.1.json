@@ -1,0 +1,33 @@
+{
+ "case": "gitpython",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "30001aea6fe8b7ed",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:38:25.419Z",
+ "seconds": 21,
+ "cost": 0.0510914,
+ "usage": {
+  "input": 14,
+  "written": 11593,
+  "cached": 42309,
+  "output": 1785
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/git/cmd.py b/git/cmd.py\nindex 2a4f360..40fd071 100644\n--- a/git/cmd.py\n+++ b/git/cmd.py\n@@ -923,7 +923,8 @@ class Git(metaclass=_GitMeta):\n         if is_cygwin:\n             url = cygpath(url)\n         else:\n-            url = os.path.expandvars(url)\n+            # Do not expand environment variables here, as the URL may be untrusted and\n+            # would otherwise leak the contents of the environment to the remote.\n             if url.startswith(\"~\"):\n                 url = os.path.expanduser(url)\n             url = url.replace(\"\\\\\\\\\", \"\\\\\").replace(\"\\\\\", \"/\")\ndiff --git a/git/repo/base.py b/git/repo/base.py\nindex 9139849..c9de4ee 100644\n--- a/git/repo/base.py\n+++ b/git/repo/base.py\n@@ -1452,8 +1452,10 @@ class Repo:\n         if multi_options:\n             multi = shlex.split(\" \".join(multi_options))\n \n+        polished_url = Git.polish_url(url)\n         if not allow_unsafe_protocols:\n             Git.check_unsafe_protocols(url)\n+            Git.check_unsafe_protocols(str(polished_url))\n         if not allow_unsafe_options:\n             Git.check_unsafe_options(\n                 options=Git._option_candidates([], kwargs),\n@@ -1465,7 +1467,7 @@ class Repo:\n         proc = git.clone(\n             multi,\n             \"--\",\n-            Git.polish_url(url),\n+            polished_url,\n             clone_path,\n             with_extended_output=True,\n             as_process=True,\n",
+ "said": []
+}

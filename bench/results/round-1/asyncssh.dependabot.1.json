@@ -1,0 +1,28 @@
+{
+ "case": "asyncssh",
+ "arm": "dependabot",
+ "n": 1,
+ "exam": "15f5b880730cb096",
+ "model": null,
+ "at": "2026-12-26T19:41:31.479Z",
+ "seconds": 0,
+ "cost": 0,
+ "usage": null,
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "lease. Use a more modern signature algorithm.\n  def __init__(self, pyca_key: PyCAKey, params: dsa.DSAParameterNumbers,\nasyncssh/crypto/dsa.py:39: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.\n  pub: dsa.DSAPublicNumbers,\nasyncssh/crypto/dsa.py:40: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.\n  priv: Optional[dsa.DSAPrivateNumbers] = None):\nTraceback (most recent call last):\n  File \"/home/runner/work/akesis/akesis/bench/cases/asyncssh/elsewhere.py\", line 4, in <module>\n    assert not login(\"~\", \"%u/.ssh/authorized_keys\", keys), \"a name of ~ was turned into the server's home folder\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: a name of ~ was turned into the server's home folder"
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [],
+ "patch": "diff --git a/asyncssh/config.py b/asyncssh/config.py\nindex 3d87a4f..2e87d6a 100644\n--- a/asyncssh/config.py\n+++ b/asyncssh/config.py\n@@ -34,7 +34,7 @@ from typing import Sequence, Set, Tuple, Union, cast\n \n from .constants import DEFAULT_PORT\n from .logging import logger\n-from .misc import DefTuple, FilePath, ip_address\n+from .misc import DefTuple, FilePath, IllegalUserName, ip_address\n from .pattern import HostPatternList, WildcardPatternList\n \n try:\n@@ -712,6 +712,9 @@ class SSHServerConfig(SSHConfig):\n     def _set_tokens(self) -> None:\n         \"\"\"Set the tokens available for percent expansion\"\"\"\n \n+        if self._user == '..' or '/' in self._user or '\\\\' in self._user:\n+            raise IllegalUserName('Unsafe username substitution')\n+\n         self._tokens.update({'u': self._user})\n \n     _handlers = {option.lower(): (option, handler) for option, handler in (\n",
+ "said": []
+}

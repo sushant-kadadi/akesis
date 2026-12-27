@@ -18,4 +18,6 @@ Akesis's own code is under the [MIT license](LICENSE). The patches below contain
 | [Pydantic AI](https://github.com/pydantic/pydantic-ai) | `bench/cases/pydantic-ai/another.patch` | MIT |
 | [Trestle](https://github.com/oscal-compass/compliance-trestle) | `bench/cases/trestle/another.patch` | Apache-2.0 |
 
+The raw attempts in `bench/results/` contain small pieces of the same projects' source code, under the same licenses.
+
 Two more sources are downloaded when needed and not stored here: security advisories from the [GitHub Advisory Database](https://github.com/github/advisory-database) (CC-BY-4.0), and the checks that [Uptime Kuma](https://github.com/louislam/uptime-kuma) publishes in its tests (MIT).

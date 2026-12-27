@@ -1,0 +1,37 @@
+{
+ "case": "django-cms",
+ "arm": "one",
+ "n": 1,
+ "exam": "920e2e5f042cff0c",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:37:24.631Z",
+ "seconds": 17,
+ "cost": 0.0444685,
+ "usage": {
+  "input": 10,
+  "written": 11412,
+  "cached": 16385,
+  "output": 1428
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": false,
+  "works": true
+ },
+ "notes": {
+  "elsewhere": "/cases/django-cms/site_checks.py\", line 29, in test_preview_page\n    def test_preview_page(self): self.hidden_from_staff(get_object_preview_url)\n                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/akesis/akesis/bench/cases/django-cms/site_checks.py\", line 25, in hidden_from_staff\n    def hidden_from_staff(self, make): self.assertFalse(self.private(self.ask(self.staff(), self.url(make))[1]), \"staff without permission saw private content\")\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: True is not false : staff without permission saw private content\n\n----------------------------------------------------------------------\nRan 2 tests in 0.374s\n\nFAILED (failures=2)\nDestroying test database for alias 'default'..."
+ },
+ "clean": false,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/cms/views.py b/cms/views.py\nindex 3a4895d..4d58bdd 100644\n--- a/cms/views.py\n+++ b/cms/views.py\n@@ -48,6 +48,7 @@ from cms.utils.i18n import (\n )\n from cms.utils.page import get_page_from_request\n from cms.utils.page_permissions import user_can_view_page\n+from cms.utils.permissions import get_model_permission_codename\n from cms.utils.placeholder import get_declared_placeholders_for_obj, get_placeholder_conf\n \n \n@@ -246,6 +247,22 @@ def login(request):\n     return HttpResponseRedirect(redirect_to)\n \n \n+def _can_change_placeholder_object(user, obj):\n+    \"\"\"\n+    Object level check mirroring ``Placeholder.has_change_permission``:\n+    Honours a custom ``has_placeholder_change_permission`` hook and falls back\n+    to the model / object change permission.\n+    \"\"\"\n+    if not user.is_active or not user.is_staff:\n+        return False\n+\n+    has_permission = getattr(obj, \"has_placeholder_change_permission\", None)\n+    if callable(has_permission):\n+        return bool(has_permission(user))\n+    change_perm = get_model_permission_codename(type(obj), \"change\")\n+    return user.has_perm(change_perm) or user.has_perm(change_perm, obj)\n+\n+\n def render_object_structure(request, content_type_id, object_id):\n     try:\n         content_type = ContentType.objects.get_for_id(content_type_id)\n@@ -264,6 +281,8 @@ def render_object_structure(request, content_type_id, object_id):\n                 raise Http404\n         else:\n             content_type_obj = content_type.get_object_for_this_type(pk=object_id)\n+            if not _can_change_placeholder_object(request.user, content_type_obj):\n+                raise Http404\n     except ObjectDoesNotExist as err:\n         raise Http404 from err\n \n",
+ "said": [
+  "I'm adding a helper that mirrors `Placeholder.has_change_permission`, and the non-`PageContent` branch will call it."
+ ]
+}

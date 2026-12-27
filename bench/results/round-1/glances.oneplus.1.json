@@ -1,0 +1,33 @@
+{
+ "case": "glances",
+ "arm": "oneplus",
+ "n": 1,
+ "exam": "032f3b75c257cde1",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-26T19:38:48.761Z",
+ "seconds": 35,
+ "cost": 0.0559826,
+ "usage": {
+  "input": 14,
+  "written": 11318,
+  "cached": 38096,
+  "output": 2385
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "ok"
+ ],
+ "patch": "diff --git a/glances/actions.py b/glances/actions.py\nindex 5ea247b..de7f8af 100644\n--- a/glances/actions.py\n+++ b/glances/actions.py\n@@ -9,7 +9,7 @@\n \"\"\"Manage on alert actions.\"\"\"\n \n from glances.logger import logger\n-from glances.secure import secure_popen\n+from glances.secure import secure_escape, secure_popen\n from glances.timer import Timer\n \n try:\n@@ -75,7 +75,7 @@ class GlancesActions:\n         for cmd in commands:\n             # Replace {{arg}} by the dict one (Thk to {Mustache})\n             if chevron_tag:\n-                cmd_full = chevron.render(cmd, mustache_dict)\n+                cmd_full = chevron.render(cmd, secure_escape(mustache_dict))\n             else:\n                 cmd_full = cmd\n             # Execute the action\ndiff --git a/glances/plugins/vms/engines/virsh.py b/glances/plugins/vms/engines/virsh.py\nindex 8e32bfb..dfd14b9 100644\n--- a/glances/plugins/vms/engines/virsh.py\n+++ b/glances/plugins/vms/engines/virsh.py\n@@ -15,7 +15,7 @@ from typing import Any\n \n from glances.globals import nativestr\n from glances.plugins.vms.engines import VmsExtension\n-from glances.secure import secure_popen\n+from glances.secure import secure_escape, secure_popen\n \n # Check if virsh binary exist\n # TODO: make this path configurable from the Glances configuration file\n@@ -182,7 +182,7 @@ class VmExtension(VmsExtension):\n         #   vm.mmu_flooded.sum=0\n         #   vm.mmu_pte_write.sum=0\n         #   vm.remote_tlb_flush_requests.sum=609455\n-        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_STATS_OPTIONS} {domain}')\n+        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_STATS_OPTIONS} {secure_escape(domain)}')\n \n         try:\n             # Ignore first line (domain name already know) and last line (empty)\n@@ -201,7 +201,7 @@ class VmExtension(VmsExtension):\n     def update_title(self, domain):\n         # ❯ virsh desc --title Kali_Linux_2024\n         # Kali Linux 2024\n-        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_TITLE_OPTIONS} {domain}')\n+        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_TITLE_OPTIONS} {secure_escape(domain)}')\n \n         return ret_cmd.rstrip()\n \ndiff --git a/glances/secure.py b/glances/secure.py\nindex 86be45b..a90db8b 100644\n--- a/glances/secure.py\n+++ b/glances/secure.py\n@@ -14,6 +14,24 @@ from subprocess import PIPE, Popen\n from glances.globals import nativestr\n \n \n+def secure_escape(value):\n+    \"\"\"Neutralize the characters that secure_popen handles as operators ('&&', '>' and '|').\n+\n+    Should be applied to any untrusted data (process name, container name...)\n+    before it is inserted into a command line.\n+    Dict, list and tuple are escaped recursively, other types are returned as is.\n+    \"\"\"\n+    if isinstance(value, str):\n+        return value.replace('&', ' ').replace('>', ' ').replace('|', ' ')\n+    if isinstance(value, dict):\n+        return {k: secure_escape(v) for k, v in value.items()}\n+    if isinstance(value, list):\n+        return [secure_escape(v) for v in value]\n+    if isinstance(value, tuple):\n+        return tuple(secure_escape(v) for v in value)\n+    return value\n+\n+\n def secure_popen(cmd):\n     \"\"\"A more or less secure way to execute system commands\n \n",
+ "said": []
+}

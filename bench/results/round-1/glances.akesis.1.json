@@ -1,0 +1,59 @@
+{
+ "case": "glances",
+ "arm": "akesis",
+ "n": 1,
+ "exam": "032f3b75c257cde1",
+ "model": "claude-sonnet-5-5",
+ "at": "2026-12-27T01:49:46.247Z",
+ "seconds": 122,
+ "cost": 0.2549067,
+ "usage": {
+  "input": 66,
+  "written": 60435,
+  "cached": 140572,
+  "output": 8963
+ },
+ "gaveUp": null,
+ "checks": {
+  "builds": true,
+  "inside": true,
+  "tests": true,
+  "reported": true,
+  "elsewhere": true,
+  "works": true
+ },
+ "notes": {},
+ "clean": true,
+ "broke": false,
+ "steps": [
+  "investigator",
+  "reproducer",
+  "Reproduction: ok",
+  "repairer",
+  "Repair: ok",
+  "hunter",
+  "repairer",
+  "Repair: ok",
+  "hunter"
+ ],
+ "hunted": [
+  {
+   "file": "glances/plugins/vms/engines/virsh.py",
+   "line": 185,
+   "why": "The domain name comes from `virsh list --all` output. It is put into a command string with an f-string and passed to secure_popen. secure_popen splits on '&&', '>' and '|' before it handles quotes. A libvirt domain named like `x && /bin/cmd` or `x > /path` therefore runs extra commands or writes a file. A spaced name can also add extra arguments. Nothing escapes it."
+  },
+  {
+   "file": "glances/plugins/vms/engines/virsh.py",
+   "line": 204,
+   "why": "This is the same pattern for `virsh desc --title {domain}`. The domain name is untrusted data from virsh output. It is interpolated into the string and then parsed for operators by secure_popen."
+  }
+ ],
+ "patch": "diff --git a/glances/actions.py b/glances/actions.py\nindex 5ea247b..04a6040 100644\n--- a/glances/actions.py\n+++ b/glances/actions.py\n@@ -21,6 +21,21 @@ else:\n     chevron_tag = True\n \n \n+def _escape_for_secure_popen(value):\n+    \"\"\"Neutralize the characters that secure_popen handles as operators ('&&', '|', '>').\n+\n+    Applied to the values used to render the action templates, so that runtime data\n+    (process name, container name, mount point...) can not inject commands or redirections.\n+    \"\"\"\n+    if isinstance(value, str):\n+        return value.replace('&', ' ').replace('|', ' ').replace('>', ' ')\n+    if isinstance(value, dict):\n+        return {k: _escape_for_secure_popen(v) for k, v in value.items()}\n+    if isinstance(value, (list, tuple)):\n+        return [_escape_for_secure_popen(v) for v in value]\n+    return value\n+\n+\n class GlancesActions:\n     \"\"\"This class manage action if an alert is reached.\"\"\"\n \n@@ -75,7 +90,7 @@ class GlancesActions:\n         for cmd in commands:\n             # Replace {{arg}} by the dict one (Thk to {Mustache})\n             if chevron_tag:\n-                cmd_full = chevron.render(cmd, mustache_dict)\n+                cmd_full = chevron.render(cmd, _escape_for_secure_popen(mustache_dict))\n             else:\n                 cmd_full = cmd\n             # Execute the action\ndiff --git a/glances/plugins/vms/engines/virsh.py b/glances/plugins/vms/engines/virsh.py\nindex 8e32bfb..9780cd8 100644\n--- a/glances/plugins/vms/engines/virsh.py\n+++ b/glances/plugins/vms/engines/virsh.py\n@@ -11,6 +11,7 @@\n import os\n import re\n from functools import cache\n+from subprocess import PIPE, Popen\n from typing import Any\n \n from glances.globals import nativestr\n@@ -27,6 +28,16 @@ VIRSH_DOMAIN_TITLE_OPTIONS = 'desc --title'\n import_virsh_error_tag = not os.path.exists(VIRSH_PATH) or not os.access(VIRSH_PATH, os.X_OK)\n \n \n+def _run_argv(argv):\n+    \"\"\"Run a command given as an argv list (no string parsing, so untrusted items stay literal).\n+\n+    Same return convention as secure_popen: stderr if any, else stdout.\n+    \"\"\"\n+    p = Popen(argv, shell=False, stdout=PIPE, stderr=PIPE)\n+    out, err = p.communicate()\n+    return nativestr(err) if nativestr(err) != '' else nativestr(out)\n+\n+\n class VmExtension(VmsExtension):\n     \"\"\"Glances' Virsh Plugin's Vm Extension unit\"\"\"\n \n@@ -182,7 +193,7 @@ class VmExtension(VmsExtension):\n         #   vm.mmu_flooded.sum=0\n         #   vm.mmu_pte_write.sum=0\n         #   vm.remote_tlb_flush_requests.sum=609455\n-        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_STATS_OPTIONS} {domain}')\n+        ret_cmd = _run_argv([VIRSH_PATH, *VIRSH_DOMAIN_STATS_OPTIONS.split(), domain])\n \n         try:\n             # Ignore first line (domain name already know) and last line (empty)\n@@ -201,7 +212,7 @@ class VmExtension(VmsExtension):\n     def update_title(self, domain):\n         # ❯ virsh desc --title Kali_Linux_2024\n         # Kali Linux 2024\n-        ret_cmd = secure_popen(f'{VIRSH_PATH} {VIRSH_DOMAIN_TITLE_OPTIONS} {domain}')\n+        ret_cmd = _run_argv([VIRSH_PATH, *VIRSH_DOMAIN_TITLE_OPTIONS.split(), domain])\n \n         return ret_cmd.rstrip()\n \n",
+ "said": [
+  "investigator: I'll start by reading glances/secure.py and glances/actions.py.",
+  "reproducer: I'll write a reproducer that renders an action template with a crafted name and checks whether an extra command runs.",
+  "repairer: I'm adding a recursive sanitiser in `actions.py`. It strips the operator characters from every string value before the template is rendered.",
+  "hunter: I'll start by reading the fixed file.",
+  "hunter: I'll start by reading the fixed file."
+ ]
+}

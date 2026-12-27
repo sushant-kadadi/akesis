@@ -18,7 +18,7 @@ It was tested on 12 real bugs in open-source projects where the project's own fi
 | One agent, also told to look elsewhere | 8 of 12 | 4 of 8 | 4 of 4 | $0.22 |
 | **Akesis** | **11 of 12** | **7 of 8** | **4 of 4** | $0.65 |
 
-**This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected.
+**This is round one of three, so it isn't a verdict yet.** The whole lead comes from Python. On C and C++ all three did equally well, and Akesis cost more. The [results](bench/RESULTS.md) list every case and what the checks missed. The [rule](bench/RULE.md) for winning was written before any case was collected, and the [raw attempts](bench/results/README.md) let you check the score yourself.
 
 ## See it in a minute
 
