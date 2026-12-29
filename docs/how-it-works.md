@@ -27,6 +27,12 @@ A search of the 12,858 advisories that GitHub reviewed in 2026 found 386 that de
 
 **Why isolate the code under test?** An agent's program runs on your machine. It gets no internet, no keys and no view of the answers. This is separation inside Linux, not a full sandbox.
 
+## The check
+
+`akesis check` is the hunt on its own, for any git project. One agent reads the fix and describes the mistake. A second looks for it elsewhere. A third tries to prove each result wrong, because the agent that found something isn't the right one to judge it. Places that don't exist are dropped by plain code.
+
+It reads committed code through git and nothing else, so the agents can't open other files, run the project or change it. The results are leads for a person. No test proves them, which is the main difference from a full run.
+
 ## What a run costs
 
 On the 12 benchmark bugs, Akesis cost between $0.19 and $1.55 per bug, $0.60 on average, with Claude Sonnet 5.5. It took about 5 minutes per bug on average. Set `AKESIS_MAX_TOKENS` to stop a run that uses too much. The default is 4,000,000. Set `AKESIS_MODEL` to change the model.

@@ -9,7 +9,7 @@
   "bin": { "akesis": "bin/akesis.mjs" },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "test:quick": "node --test test/gate.test.mjs test/recall.test.mjs",
+    "test:quick": "node --test test/gate.test.mjs test/check.test.mjs test/recall.test.mjs",
     "test:bench": "node --test bench/test/bench.test.mjs"
   }
 }

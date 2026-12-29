@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Akesis check</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- This page holds details of possible security problems. It loads nothing from the internet and sends nothing. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root{--f:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;color-scheme:light dark;--bg:light-dark(#c3d3c8,#17231e);--panel:light-dark(#f7faf7,#22322b);--ink:light-dark(#14211b,#e9f1ec);--soft:light-dark(#45574d,#a9bcb1);--line:light-dark(#a3b7aa,#3a5046);--mark:light-dark(#fbe7a1,#5a4a12);--red:#c9231b;--green:#1c7a45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--f);overflow-x:clip}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:600}h2{font-size:24px}h3{font-size:18px;overflow-wrap:anywhere}p{margin:0;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.w{max-width:920px;margin:auto;padding:20px max(3vw,16px) 60px}
+.top{display:flex;justify-content:space-between;gap:4px 20px;flex-wrap:wrap}.top b{font-size:20px}.top span,.soft{color:var(--soft);font-size:16px}
+h1{font-size:clamp(29px,4.4vw,42px);letter-spacing:-.01em;margin:14px 0 10px;max-width:24ch}
+.note{border:2px solid var(--ink);border-radius:8px;padding:12px 16px;margin-top:18px}
+section{margin-top:36px}section>p{margin-top:6px}
+.card{background:var(--panel);border-radius:8px;padding:16px 18px;margin-top:12px}.card p{margin-top:8px}.card b{font-weight:600}
+pre{margin:12px 0 0;overflow-x:auto;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;border-top:1px solid var(--line);padding-top:10px}pre .hit{background:var(--mark);display:inline-block;min-width:100%}
+.ask{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.ask button,#copy{min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:6px;background:none;font-weight:500}
+.ask button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#copy{background:var(--ink);color:var(--bg)}
+textarea{width:100%;min-height:150px;margin-top:12px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px}
+summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:600}
+</style></head><body><div class="w">
+<header><div class="top"><b>Akesis check</b><span id="meta"></span></div><h1 id="title"></h1><p id="sub"></p><p class="note" id="warn"></p></header>
+<section><h2>The mistake that was fixed</h2><p id="mistake"></p><p class="soft" id="fix"></p></section>
+<div id="lists"></div>
+<section id="back"><h2>Your answers</h2><p>Mark each place above, then copy this. It has no code and no file names in it.</p>
+<div class="ask" id="again" role="group" aria-label="Would you run this after your next security fix?"><span style="align-self:center">Would you run this after your next security fix?</span></div>
+<textarea id="out" readonly aria-label="Answers to copy"></textarea><button id="copy">Copy answers</button></section>
+<section><h2>What was read</h2><p id="read"></p></section>
+</div>
+<script id="data" type="application/json">null</script>
+<script>
+const d=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),marks={},n=(k,w)=>k+' '+w+(k===1?'':'s');let again='';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const of=v=>d.places.filter(p=>p.verdict===v),likely=of('real'),unsure=of('unsure'),safe=of('safe'),open=likely.length+unsure.length;
+document.title=`Akesis check: ${d.project}`;
+$('meta').textContent=`${d.project} at ${d.at.slice(0,8)}`;
+$('title').textContent=open?`${n(open,'place')} to look at`:d.stopped?'The check stopped early':'Nothing else found';
+$('sub').textContent=open?`An AI read your fix, searched the rest of the project for the same mistake, and a second AI tried to prove each result wrong.`:'An AI read your fix and searched the rest of the project for the same mistake. That doesn’t prove there are none left.';
+$('warn').textContent=(d.stopped?`It stopped early, so this list may be incomplete: ${d.stopped} `:'')+'These are leads, not proof. A person needs to read each one. Keep this page private, because it may point to real security problems.';
+$('mistake').textContent=d.mistake;$('fix').textContent=`From ${d.fix.sha.slice(0,8)}: ${d.fix.title}`+(d.fix.included?'':'. This fix isn’t part of the version that was searched.');
+const card=(p,ask)=>{const c=el('div','card');c.append(el('h3','',`${p.file}, line ${p.line}`),el('p','',p.why));const r=el('p');r.append(el('b','','Second look: '),p.reason);c.append(r);
+  const pre=el('pre');for(const l of p.code.split('\n')){const i=l.indexOf('\t'),k=+l.slice(0,i);pre.append(el('span',k===p.line?'hit':'',String(k).padStart(5)+'  '+l.slice(i+1)),'\n')}c.append(pre);
+  if(ask){const a=el('div','ask');a.setAttribute('role','group');a.setAttribute('aria-label',`Is ${p.file} line ${p.line} a real problem?`);for(const x of['Real','Not real','Not sure']){const b=el('button','',x);b.setAttribute('aria-pressed','false');b.onclick=()=>{marks[p.id]=x;for(const y of a.children)y.setAttribute('aria-pressed',y===b);write()};a.append(b)}c.append(a)}return c};
+const list=(h,t,ps)=>{if(!ps.length)return;const s=el('section');s.append(el('h2','',h),el('p','soft',t),...ps.map(p=>card(p,true)));$('lists').append(s)};
+list('Probably the same mistake','The second AI looked for a reason these are safe and didn’t find one.',likely);
+list('Depends on something else','The code alone doesn’t settle these.',unsure);
+if(safe.length){const s=el('section'),x=el('details');x.append(el('summary','',`${n(safe.length,'place')} looked at and probably safe`),...safe.map(p=>card(p,false)));s.append(x);$('lists').append(s)}
+for(const x of['Yes','Maybe','No']){const b=el('button','',x);b.setAttribute('aria-pressed','false');b.onclick=()=>{again=x;for(const y of $('again').querySelectorAll('button'))y.setAttribute('aria-pressed',y===b);write()};$('again').append(b)}
+function write(){const c=(ps,m)=>ps.filter(p=>marks[p.id]===m).length,row=(t,ps)=>`${t}: ${ps.length}. Real ${c(ps,'Real')}, not real ${c(ps,'Not real')}, not sure ${c(ps,'Not sure')}, not marked ${ps.filter(p=>!marks[p.id]).length}`;
+  $('out').value=['Akesis check answers',row('Probably the same mistake',likely),row('Depends on something else',unsure),`Would run it again: ${again||'not answered'}`,`Took ${d.seconds} seconds`+(d.cost!=null?`, about $${d.cost.toFixed(2)}`:''),d.stopped?'It stopped early':'','Anything else: '].filter(Boolean).join('\n')}
+write();
+$('copy').onclick=async()=>{const o=$('out');o.select();let ok=false;try{await navigator.clipboard.writeText(o.value);ok=true}catch{ok=document.execCommand('copy')}$('copy').textContent=ok?'Copied':'Press Ctrl+C or Cmd+C to copy'};
+$('read').textContent=`${d.model} opened ${n(d.read.files,'file')} of ${d.read.of} and searched the rest. Parts of what it opened, and matching lines from its searches, went to the AI provider. Nothing in the project was run or changed.`+(d.read.withheld.length?` ${n(d.read.withheld.length,'file')} that may hold passwords or keys ${d.read.withheld.length===1?'was':'were'} left out: ${d.read.withheld.join(', ')}.`:'')+(d.cost!=null?` It cost about $${d.cost.toFixed(2)}.`:'');
+if(!d.places.filter(p=>p.verdict!=='safe').length)$('back').querySelector('p').textContent='There is nothing to mark. You can still copy this.';
+</script></body></html>

@@ -53,6 +53,34 @@ try {
     console.log(`Wrote ${out}`);
     if (failed) console.log(`The AI's fix did NOT pass: ${failed.join("; ")}. The page shows that too.`);
   }
+  else if (cmd === "check") { // reads a fix in someone's project and looks for the same mistake elsewhere. It changes and runs nothing there.
+    const { openRepo, check, writeCheck } = await import("../src/check.mjs"), brain = await brainFor("claude"), { dollars } = await import("../bench/src/score.mjs");
+    const dir = rest[0]?.startsWith("--") ? undefined : rest[0], name = flag("fix");
+    if (!dir || !name) throw new Error('Say which project and which fix: akesis check PATH --fix COMMIT');
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY first. The check uses your own Claude API key.");
+    process.env.AKESIS_MAX_TOKENS ||= "3000000";
+    const repo = await openRepo(path.resolve(dir), flag("at", "HEAD")), fix = await repo.fix(name);
+    console.log(`Project  ${repo.name} at ${repo.rev.slice(0, 8)}, ${repo.files} files\nFix      ${fix.sha.slice(0, 8)} ${fix.title}`);
+    if (!fix.included) console.log("Note     This fix isn't part of the version being searched. Use --at to search a different one.");
+    console.log("\nThis sends parts of this project's code to Anthropic's API, using your key.\nIt doesn't run or change anything in the project.");
+    if (!rest.includes("--yes")) {
+      if (!process.stdin.isTTY) throw new Error("Add --yes to agree to that when nobody is there to answer.");
+      const { createInterface } = await import("node:readline/promises"), ask = createInterface({ input: process.stdin, output: process.stdout }), said = await ask.question("Go ahead? [y/N] "); ask.close();
+      if (!/^y(es)?$/i.test(said.trim())) { console.log("Nothing was sent."); process.exit(0); }
+    }
+    const r = await check({ repo, fix, brain, onEvent: (e) => { if (e.type === "phase") console.log(`\n== ${e.title}`); if (e.type === "say") console.log(`  ${e.text}`); if (e.type === "correction") console.log(`  ! ${e.text}`); } });
+    try { r.cost = dollars(brain.info.label, { input: 0, written: r.usage.input, cached: r.usage.cached, output: r.usage.output }); } catch { r.cost = null; } // no price known for this model
+    const folder = path.join(root, "runs", `check-${repo.name.replace(/[^\w.-]/g, "_")}-${fix.sha.slice(0, 8)}`), out = path.resolve(flag("to", path.join(folder, "report.html")));
+    await fs.mkdir(folder, { recursive: true }); await fs.writeFile(path.join(folder, "result.json"), JSON.stringify(r, null, 1), { mode: 0o600 });
+    await writeCheck(r, out);
+    const show = (v, title) => { const p = r.places.filter((x) => x.verdict === v); if (p.length) console.log(`\n${title}`); for (const x of p) console.log(`  ${x.file}:${x.line}\n    ${x.why.split("\n")[0].slice(0, 200)}`); };
+    show("real", "Probably the same mistake"); show("unsure", "Depends on something else");
+    const safe = r.places.filter((x) => x.verdict === "safe").length;
+    if (r.places.length === safe) console.log(r.stopped ? "\nIt stopped before it finished, so this isn't a full answer." : "\nNothing else found. That doesn't prove there are none left.");
+    if (safe) console.log(`\n${safe} more looked safe after a second look.`);
+    console.log(`\nTook ${r.seconds} seconds${r.cost != null ? ` and about $${r.cost.toFixed(2)}` : ""}.\nReport: ${out}\nKeep it private. These are leads, not proof, so read each one.`);
+    if (r.stopped) process.exitCode = 1;
+  }
   else if (cmd === "show") { // the saved OpenEXR results as a page: no key, no build
     const { loadCase } = await import("../src/cve/project.mjs"), { writePage } = await import("../src/cve/report.mjs");
     const c = await loadCase("openexr-41142"), out = path.resolve(flag("to", `${c.id}.html`));
@@ -65,5 +93,5 @@ try {
   }
   else if (cmd === "replay") { const { buildReplay } = await import("../src/replay.mjs"); const out = path.resolve(flag("to", "replay.html")); await buildReplay(path.join(root, "runs", flag("run", "latest")), out); console.log(`Wrote ${out}`); }
   else if (cmd === "verify") { const { verifyRecord } = await import("../src/record.mjs"); const ok = verifyRecord(JSON.parse(await fs.readFile(rest[0], "utf8"))); console.log(ok ? "Unchanged since it was signed." : "CHANGED: the signature doesn't match."); process.exitCode = ok ? 0 : 1; }
-  else console.log(`akesis show [--to FILE]\nakesis cve [--agents claude] [--to FILE]\nakesis approve --as NAME\nakesis run [--agents scripted|claude] [--approve-as NAME] [--out NAME]\nakesis serve [--port 4310]\nakesis replay [--run NAME] [--to FILE]\nakesis verify runs/latest/record.json`);
+  else console.log(`akesis check PATH --fix COMMIT [--at COMMIT] [--to FILE] [--yes]\nakesis show [--to FILE]\nakesis cve [--agents claude] [--to FILE]\nakesis approve --as NAME\nakesis run [--agents scripted|claude] [--approve-as NAME] [--out NAME]\nakesis serve [--port 4310]\nakesis replay [--run NAME] [--to FILE]\nakesis verify runs/latest/record.json`);
 } catch (e) { console.error(`akesis: ${e.message}`); process.exitCode = 1; }

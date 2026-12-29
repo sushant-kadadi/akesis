@@ -34,6 +34,17 @@ node bin/akesis.mjs replay --run sample      # a recorded recall of a bad update
 
 Each command writes a page you can open in a browser. The first shows a real run by an AI model. The recall was recorded with scripted agents, not AI, and its page says so.
 
+## Try it on your own code
+
+Point it at a git project and a security fix you've already made. It lists other places that may have the same mistake. It only reads: it doesn't run your code or change any file.
+
+```bash
+export ANTHROPIC_API_KEY=...
+node bin/akesis.mjs check /path/to/your/project --fix COMMIT
+```
+
+This is new, and nobody has measured yet how often it's right. The [guide](docs/try-it.md) covers what you need, what gets sent to the AI, and how to tell us what it got wrong.
+
 ## How it works
 
 ```mermaid
@@ -75,11 +86,11 @@ Any of the [12 benchmark bugs](bench/README.md) works the same way. The [OpenEXR
 
 ## What it can't do yet
 
-- **It isn't one command for your own repository.** Each project needs a small case file that says where the code is and how to test it.
+- **On your own repository, it only finds.** One command looks for the same mistake elsewhere. Fixing and proving a fix still needs a small case file that says how to build and test the project.
 - **Passing the checks doesn't mean ready to merge.** Reading the changes afterwards turned up problems that the checks missed. They're listed in the [results](bench/RESULTS.md#what-the-checks-missed).
 - **It isn't a full sandbox.** Use a throwaway machine for code you don't trust.
 - **The model may have seen some real fixes in training.** Every AI contestant has the same advantage, so trust the gap more than the score.
-- It supports Python, C and C++ on Linux.
+- Fixing supports Python, C and C++ on Linux. The check only reads, so it also runs on a Mac.
 
 ## When a fix turns out to be wrong
 
@@ -93,12 +104,12 @@ Sometimes a fix passes everything, gets merged into eight services, and turns ou
 |---|---|
 | `agents/` | Each agent's instructions, and the tools it may use |
 | `src/cve/` | The fixer: steps, tools and judge |
-| `src/` | The recall, the gate that decides, and the signed record |
+| `src/` | The check, the recall, the gate that decides, and the signed record |
 | `bench/` | The benchmark: rule, cases, checks and results |
 | `cases/`, `runs/` | The OpenEXR case and saved runs |
-| `ui/` | The two pages |
+| `ui/` | The pages |
 
-There are no packages to install. Run the tests with `npm run test:quick` (about 25 seconds) or `npm test` (adds the C++ fixer, several minutes, needs the C++ tools). The benchmark has its own tests: `npm run test:bench`. The rules for people and AI agents working on this code are in [AGENTS.md](AGENTS.md).
+There are no packages to install. Run the tests with `npm run test:quick` (about 30 seconds) or `npm test` (adds the C++ fixer, several minutes, needs the C++ tools). The benchmark has its own tests: `npm run test:bench`. The rules for people and AI agents working on this code are in [AGENTS.md](AGENTS.md).
 
 ## License
 
