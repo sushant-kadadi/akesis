@@ -23,7 +23,7 @@ textarea{width:100%;min-height:150px;margin-top:12px;font:15px/1.5 ui-monospace,
 summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:600}
 </style></head><body><div class="w">
 <header><div class="top"><b>Akesis check</b><span id="meta"></span></div><h1 id="title"></h1><p id="sub"></p><p class="note" id="warn"></p></header>
-<section><h2>The mistake that was fixed</h2><p id="mistake"></p><p class="soft" id="fix"></p></section>
+<section><h2 id="mh"></h2><div id="mistake"></div><p class="soft" id="fix"></p></section>
 <div id="lists"></div>
 <section id="back"><h2>Your answers</h2><p>Mark each place above, then copy this. It has no code and no file names in it.</p>
 <div class="ask" id="again" role="group" aria-label="Would you run this after your next security fix?"><span style="align-self:center">Would you run this after your next security fix?</span></div>
@@ -40,8 +40,8 @@ $('meta').textContent=`${d.project} at ${d.at.slice(0,8)}`;
 $('title').textContent=open?`${n(open,'place')} to look at`:d.stopped?'The check stopped early':'Nothing else found';
 $('sub').textContent=open?`An AI read your fix, searched the rest of the project for the same mistake, and a second AI tried to prove each result wrong.`:'An AI read your fix and searched the rest of the project for the same mistake. That doesn’t prove there are none left.';
 $('warn').textContent=(d.stopped?`It stopped early, so this list may be incomplete: ${d.stopped} `:'')+'These are leads, not proof. A person needs to read each one. Keep this page private, because it may point to real security problems.';
-$('mistake').textContent=d.mistake;$('fix').textContent=`From ${d.fix.sha.slice(0,8)}: ${d.fix.title}`+(d.fix.included?'':'. This fix isn’t part of the version that was searched.');
-const card=(p,ask)=>{const c=el('div','card');c.append(el('h3','',`${p.file}, line ${p.line}`),el('p','',p.why));const r=el('p');r.append(el('b','','Second look: '),p.reason);c.append(r);
+$('mh').textContent=d.mistakes.length>1?`The ${d.mistakes.length} mistakes that were fixed`:'The mistake that was fixed';$('mistake').append(...d.mistakes.map((m,i)=>{const p=el('p','',(d.mistakes.length>1?`${i+1}. `:'')+m.mistake);p.style.marginTop='8px';return p}));$('fix').textContent=`From ${d.fix.sha.slice(0,8)}: ${d.fix.title}`+(d.fix.included?'':'. This fix isn’t part of the version that was searched.');
+const card=(p,ask)=>{const c=el('div','card');c.append(el('h3','',`${p.file}, line ${p.line}`),...(d.mistakes.length>1?[el('p','soft',`Same as mistake ${p.mistake+1}`)]:[]),el('p','',p.why));const r=el('p');r.append(el('b','','Second look: '),p.reason);c.append(r);
   const pre=el('pre');for(const l of p.code.split('\n')){const i=l.indexOf('\t'),k=+l.slice(0,i);pre.append(el('span',k===p.line?'hit':'',String(k).padStart(5)+'  '+l.slice(i+1)),'\n')}c.append(pre);
   if(ask){const a=el('div','ask');a.setAttribute('role','group');a.setAttribute('aria-label',`Is ${p.file} line ${p.line} a real problem?`);for(const x of['Real','Not real','Not sure']){const b=el('button','',x);b.setAttribute('aria-pressed','false');b.onclick=()=>{marks[p.id]=x;for(const y of a.children)y.setAttribute('aria-pressed',y===b);write()};a.append(b)}c.append(a)}return c};
 const list=(h,t,ps)=>{if(!ps.length)return;const s=el('section');s.append(el('h2','',h),el('p','soft',t),...ps.map(p=>card(p,true)));$('lists').append(s)};

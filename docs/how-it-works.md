@@ -29,7 +29,7 @@ A search of the 12,858 advisories that GitHub reviewed in 2026 found 386 that de
 
 ## The check
 
-`akesis check` is the hunt on its own, for any git project. One agent reads the fix and describes the mistake. A second looks for it elsewhere. A third tries to prove each result wrong, because the agent that found something isn't the right one to judge it. Places that don't exist are dropped by plain code.
+`akesis check` is the hunt on its own, for any git project. One agent reads the fix and describes the mistake, or each mistake if there are several. A second looks for each one elsewhere. A third tries to prove each result wrong, because the agent that found something isn't the right one to judge it. Places that don't exist are dropped by plain code.
 
 It reads committed code through git and nothing else, so the agents can't open other files, run the project or change it. The results are leads for a person. No test proves them, which is the main difference from a full run.
 

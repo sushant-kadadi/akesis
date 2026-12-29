@@ -13,7 +13,7 @@ export const specs = {
 // Files that usually hold passwords or keys. They are never read or sent, even if they are committed.
 const SECRET = /(^|\/)(\.env(\.[^/]*)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|(credentials?|secrets?)(\.(json|ya?ml|toml|ini|cfg|conf|txt|xml|properties|env))?|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|tfstate|tfvars))$/i;
 const NOISE = /(^|\/)(node_modules\/|package-lock\.json$|yarn\.lock$|pnpm-lock\.yaml$|poetry\.lock$|uv\.lock$|Cargo\.lock$)|\.(min\.js|min\.css|map)$/;
-const MAX_DIFF = 60_000, MAX_FILE = 2_000_000, MAX_PLACES = 60, ROUNDS = 3, BATCH = 8;
+const MAX_DIFF = 60_000, MAX_FILE = 2_000_000, MAX_PLACES = 60, MAX_MISTAKES = 4, BATCH = 8;
 
 export async function openRepo(dir, at = "HEAD") {
   // Settings in the project's own git config could start other programs, so those are turned off.
@@ -98,34 +98,36 @@ export async function check({ repo, fix, brain, onEvent = () => {} }) {
   emit({ type: "phase", title: "Understand the fix" });
   const change = { message: fix.message, change: fix.diff, ...(fix.cut ? { note: `${fix.cut} more files changed but were too large to include. All changed files: ${fix.files.join(", ")}` } : {}) };
   const found = await ask("check/reader", change);
-  if (!found.clear) throw new Error(`I couldn't tell what mistake this commit fixes, so I didn't search. ${String(found.mistake ?? "").slice(0, 400)}`);
+  const mistakes = (found.mistakes ?? []).filter((m) => m?.mistake && m?.pattern).slice(0, MAX_MISTAKES).map((m) => ({ mistake: String(m.mistake).slice(0, 2000), pattern: String(m.pattern).slice(0, 2000) }));
+  if (!found.clear || !mistakes.length) throw new Error(`I couldn't tell what mistake this commit fixes, so I didn't search. ${String(found.explanation ?? "").slice(0, 400)}`);
 
   // From here on, a problem such as a spending limit still leaves a report with what was found so far.
   const places = []; let stopped = null, dropped = 0;
   try {
-    emit({ type: "phase", title: "Look for it elsewhere" });
-    for (let i = 0; i < ROUNDS && places.length < MAX_PLACES; i++) {
-      const h = await ask("check/hunter", { mistake: found.mistake, pattern: found.pattern, fix: fix.diff, alreadyReported: places.map((p) => `${p.file}:${p.line}`) });
+    // Each mistake gets its own hunt. Given two at once, a hunter tends to follow one and forget the other.
+    for (const [k, m] of mistakes.entries()) for (let i = 0, rounds = mistakes.length > 1 ? 2 : 3; i < rounds && places.length < MAX_PLACES; i++) {
+      if (!i) emit({ type: "phase", title: mistakes.length > 1 ? `Look for it elsewhere: mistake ${k + 1} of ${mistakes.length}` : "Look for it elsewhere" });
+      const h = await ask("check/hunter", { ...m, fix: fix.diff, alreadyReported: places.map((p) => `${p.file}:${p.line}`) });
       let fresh = 0;
       for (const s of h.sites ?? []) {
         const f = await repo.read(s.file, 1, 1).catch(() => null), line = Math.trunc(s.line);
         if (!f || !(line >= 1 && line <= f.lines)) { dropped++; emit({ type: "correction", text: `${s.file}:${s.line} doesn't exist, so it was dropped.` }); continue; }
         if (places.length >= MAX_PLACES || places.some((p) => p.file === f.file && Math.abs(p.line - line) <= 3)) continue;
-        places.push({ id: places.length + 1, file: f.file, line, why: String(s.why).slice(0, 1200), verdict: "unsure", reason: "Not double-checked." }); fresh++;
+        places.push({ id: places.length + 1, mistake: k, file: f.file, line, why: String(s.why).slice(0, 1200), verdict: "unsure", reason: "Not double-checked." }); fresh++;
       }
       if (!fresh) break;
     }
     if (places.length) emit({ type: "phase", title: "Try to prove each one wrong" });
     for (let i = 0; i < places.length; i += BATCH) {
       const batch = places.slice(i, i + BATCH);
-      const d = await ask("check/doubter", { mistake: found.mistake, places: batch.map(({ id, file, line, why }) => ({ id, file, line, claim: why })) });
+      const d = await ask("check/doubter", { places: batch.map(({ id, mistake, file, line, why }) => ({ id, mistake: mistakes[mistake].mistake, file, line, claim: why })) });
       for (const v of d.verdicts ?? []) { const p = batch.find((x) => x.id === v.id); if (p && ["real", "safe", "unsure"].includes(v.verdict)) Object.assign(p, { verdict: v.verdict, reason: String(v.reason).slice(0, 1200) }); }
     }
   } catch (e) { stopped = e.message; emit({ type: "correction", text: `Stopped early: ${e.message}` }); }
 
   for (const p of places) { const f = await repo.read(p.file, Math.max(1, p.line - 4), p.line + 6); p.code = f.text; }
   return {
-    project: repo.name, at: repo.rev, fix: { sha: fix.sha, title: fix.title, files: fix.files, included: fix.included }, mistake: found.mistake, pattern: found.pattern, places, stopped, dropped,
+    project: repo.name, at: repo.rev, fix: { sha: fix.sha, title: fix.title, files: fix.files, included: fix.included }, mistakes, places, stopped, dropped,
     read: { files: seen.size, of: repo.files, withheld: [...repo.withheld].sort() }, model: brain.info.label, usage: { ...brain.usage }, seconds: Math.round((Date.now() - began) / 1000), madeAt: new Date().toISOString(), log,
   };
 }

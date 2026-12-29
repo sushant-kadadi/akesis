@@ -29,7 +29,7 @@ async function project(name) {
 const state = async (dir) => { const h = createHash("sha256"); for (const e of (await fs.readdir(dir, { recursive: true, withFileTypes: true })).filter((x) => x.isFile()).sort((a, b) => path.join(a.parentPath, a.name) < path.join(b.parentPath, b.name) ? -1 : 1)) h.update(e.name).update(await fs.readFile(path.join(e.parentPath, e.name))); return h.digest("hex"); };
 const stand = (o = {}) => ({ info: { kind: "test", label: "stand-in" }, usage: { input: 0, cached: 0, output: 0 }, heard: [], async think(agent, task, { call }) {
   this.heard.push({ agent, task });
-  if (agent === "check/reader") return o.reader ?? { clear: true, mistake: "A file name from outside is opened without a check.", pattern: "open() on outside input" };
+  if (agent === "check/reader") return o.reader ?? { clear: true, mistakes: [{ mistake: "A file name from outside is opened without a check.", pattern: "open() on outside input" }] };
   if (agent === "check/hunter") { await call("code.search", { pattern: "open\\(" }); return { sites: task.alreadyReported.length ? [] : o.sites ?? [{ file: "app/reports.py", line: 4, why: "No check" }, { file: "./app/photos.py", line: 3, why: "No check" }, { file: "app/ghost.py", line: 1, why: "x" }, { file: "app/reports.py", line: 900, why: "x" }], explanation: "" }; }
   if (o.fail) throw new Error(o.fail);
   return { verdicts: task.places.map((p) => ({ id: p.id, verdict: /photos/.test(p.file) ? "safe" : "real", reason: "Read it" })) };
@@ -71,7 +71,13 @@ test("bad input gets a plain answer", async () => {
   assert.equal((await repo.fix(`${first}..${fix}`)).sha, fix); assert.equal((await repo.fix(fix)).included, true);
   assert.equal((await (await openRepo(dir, first)).fix(fix)).included, false);
   await put(dir, { "package-lock.json": "{}" }); await assert.rejects((await openRepo(dir)).fix(commit(dir, "Lock")), /doesn't change any code/);
-  await assert.rejects(check({ repo, fix: await repo.fix(fix), brain: stand({ reader: { clear: false, mistake: "It only renames a button.", pattern: "" } }) }), /couldn't tell.*renames a button/s);
+  await assert.rejects(check({ repo, fix: await repo.fix(fix), brain: stand({ reader: { clear: false, mistakes: [], explanation: "It only renames a button." } }) }), /couldn't tell.*renames a button/s);
+});
+test("a fix for two mistakes gets a separate hunt for each", async () => {
+  const { dir, fix } = await project("two"), repo = await openRepo(dir), brain = stand({ reader: { clear: true, mistakes: [{ mistake: "First", pattern: "a" }, { mistake: "Second", pattern: "b" }] } });
+  const think = brain.think; brain.think = function (agent, task, tools) { return agent === "check/hunter" ? (this.heard.push({ agent, task }), { sites: task.mistake === "Second" ? [{ file: "app/reports.py", line: 4, why: "x" }] : [] }) : think.call(this, agent, task, tools); };
+  const r = await check({ repo, fix: await repo.fix(fix), brain }), hunts = brain.heard.filter((h) => h.agent === "check/hunter").map((h) => h.task.mistake);
+  assert.deepEqual(hunts, ["First", "Second", "Second"], "finding nothing for the first doesn't end the search"); assert.equal(r.places[0].mistake, 1); assert.equal(brain.heard.at(-1).task.places[0].mistake, "Second");
 });
 test("if it has to stop early, what it found is kept and nothing is called checked", async () => {
   const { dir, fix } = await project("early"), repo = await openRepo(dir), r = await check({ repo, fix: await repo.fix(fix), brain: stand({ fail: "token limit" }) });
@@ -89,7 +95,7 @@ test("the command works end to end, asks first, and sends no secrets", async (t)
     let body = ""; for await (const c of req) body += c; sent.push(body);
     const { system, messages, tools } = JSON.parse(body), role = system[0].text.match(/# (\w+)/)[1], again = messages.length > 1, first = messages[0].content, task = JSON.parse((first[0].text ?? first).slice(11));
     assert.deepEqual(tools.map((x) => x.name), ["code_search", "code_read", "submit"]);
-    const use = !again ? { name: "code_search", input: { pattern: "open|very" } } : { name: "submit", input: { Reader: { clear: true, mistake: "No check", pattern: "open" }, Hunter: { sites: task.alreadyReported?.length ? [] : [{ file: "app/reports.py", line: 4, why: "No check here" }], explanation: "" }, Doubter: { verdicts: [{ id: 1, verdict: "real", reason: "Nothing checks it" }] } }[role] };
+    const use = !again ? { name: "code_search", input: { pattern: "open|very" } } : { name: "submit", input: { Reader: { clear: true, mistakes: [{ mistake: "No check", pattern: "open" }] }, Hunter: { sites: task.alreadyReported?.length ? [] : [{ file: "app/reports.py", line: 4, why: "No check here" }], explanation: "" }, Doubter: { verdicts: [{ id: 1, verdict: "real", reason: "Nothing checks it" }] } }[role] };
     res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ content: [{ type: "tool_use", id: `t${messages.length}`, ...use }], usage: { input_tokens: 1000, output_tokens: 100 } }));
   });
   await new Promise((r) => api.listen(0, "127.0.0.1", r)); t.after(() => api.close());
