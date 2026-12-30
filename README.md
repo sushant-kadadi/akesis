@@ -43,7 +43,7 @@ export ANTHROPIC_API_KEY=...
 node bin/akesis.mjs check /path/to/your/project --fix COMMIT
 ```
 
-This is new, and nobody has measured yet how often it's right. The [guide](docs/try-it.md) covers what you need, what gets sent to the AI, and how to tell us what it got wrong.
+This is new. In a first trial on four open-source projects, it flagged code as it was right after a security fix. The projects have since fixed about nine in ten of the places it flagged. It also missed some that we knew about, and the AI may have seen some of those later fixes in training. The [guide](docs/try-it.md) covers what you need, what gets sent to the AI, and how to tell us what it got wrong.
 
 ## How it works
 

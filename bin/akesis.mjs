@@ -58,7 +58,7 @@ try {
     const dir = rest[0]?.startsWith("--") ? undefined : rest[0], name = flag("fix");
     if (!dir || !name) throw new Error('Say which project and which fix: akesis check PATH --fix COMMIT');
     if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY first. The check uses your own Claude API key.");
-    process.env.AKESIS_MAX_TOKENS ||= "3000000";
+    process.env.AKESIS_MAX_TOKENS ||= "6000000";
     const repo = await openRepo(path.resolve(dir), flag("at", "HEAD")), fix = await repo.fix(name);
     console.log(`Project  ${repo.name} at ${repo.rev.slice(0, 8)}, ${repo.files} files\nFix      ${fix.sha.slice(0, 8)} ${fix.title}`);
     if (!fix.included) console.log("Note     This fix isn't part of the version being searched. Use --at to search a different one.");

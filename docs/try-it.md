@@ -29,7 +29,7 @@ It shows you the project and the fix, and asks before it sends anything. At the 
 - **Depends on something else:** the code alone doesn't settle it.
 - **Probably safe:** looked suspicious at first, and the second AI found a reason it's fine.
 
-These are leads, not proof. Some will be wrong, and an empty list doesn't mean nothing is left. **Keep the report private**, because it may point to real security problems.
+These are leads, not proof. Some will be wrong, and it can miss places, so an empty list doesn't mean nothing is left. **Keep the report private**, because it may point to real security problems.
 
 ## Tell us how it did
 
@@ -41,6 +41,6 @@ Mark each place as real or not, then press **Copy answers** at the bottom and se
 
 **What about passwords and keys?** Files that usually hold them, such as `.env`, `*.pem` and `credentials.json`, are left out even if they're committed. A password written inside ordinary code isn't recognised, so take those out first.
 
-**What does it cost?** That depends on the project, and the report shows an estimate. It stops by itself at 3 million tokens. A full benchmark run of that size cost $1.55. Set `AKESIS_MAX_TOKENS` to change that.
+**What does it cost?** That depends on the project, and the report shows an estimate. In a first trial on four projects it cost between $0.28 and $1.95. It stops by itself at 6 million tokens, about twice what the largest of those used. Set `AKESIS_MAX_TOKENS` to change that.
 
 **Can it look at uncommitted work?** No. It reads committed code only, from the latest commit. Use `--at COMMIT` to search another version.
