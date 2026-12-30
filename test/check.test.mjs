@@ -77,7 +77,7 @@ test("a fix for two mistakes gets a separate hunt for each", async () => {
   const { dir, fix } = await project("two"), repo = await openRepo(dir), brain = stand({ reader: { clear: true, mistakes: [{ mistake: "First", pattern: "a" }, { mistake: "Second", pattern: "b" }] } });
   const think = brain.think; brain.think = function (agent, task, tools) { return agent === "check/hunter" ? (this.heard.push({ agent, task }), { sites: task.mistake === "Second" ? [{ file: "app/reports.py", line: 4, why: "x" }] : [] }) : think.call(this, agent, task, tools); };
   const r = await check({ repo, fix: await repo.fix(fix), brain }), hunts = brain.heard.filter((h) => h.agent === "check/hunter").map((h) => h.task.mistake);
-  assert.deepEqual(hunts, ["First", "Second", "Second"], "finding nothing for the first doesn't end the search"); assert.equal(r.places[0].mistake, 1); assert.equal(brain.heard.at(-1).task.places[0].mistake, "Second");
+  assert.deepEqual(hunts, ["First", "Second", "Second"], "finding nothing for the first doesn't end the search"); assert.equal(r.places[0].mistake, 1); assert.equal(brain.heard.at(-1).task.mistake, "Second");
 });
 test("if it has to stop early, what it found is kept and nothing is called checked", async () => {
   const { dir, fix } = await project("early"), repo = await openRepo(dir), r = await check({ repo, fix: await repo.fix(fix), brain: stand({ fail: "token limit" }) });

@@ -105,23 +105,28 @@ export async function check({ repo, fix, brain, onEvent = () => {} }) {
   const places = []; let stopped = null, dropped = 0;
   try {
     // Each mistake gets its own hunt. Given two at once, a hunter tends to follow one and forget the other.
-    for (const [k, m] of mistakes.entries()) for (let i = 0, rounds = mistakes.length > 1 ? 2 : 3; i < rounds && places.length < MAX_PLACES; i++) {
-      if (!i) emit({ type: "phase", title: mistakes.length > 1 ? `Look for it elsewhere: mistake ${k + 1} of ${mistakes.length}` : "Look for it elsewhere" });
-      const h = await ask("check/hunter", { ...m, fix: fix.diff, alreadyReported: places.map((p) => `${p.file}:${p.line}`) });
-      let fresh = 0;
-      for (const s of h.sites ?? []) {
-        const f = await repo.read(s.file, 1, 1).catch(() => null), line = Math.trunc(s.line);
-        if (!f || !(line >= 1 && line <= f.lines)) { dropped++; emit({ type: "correction", text: `${s.file}:${s.line} doesn't exist, so it was dropped.` }); continue; }
-        if (places.length >= MAX_PLACES || places.some((p) => p.file === f.file && Math.abs(p.line - line) <= 3)) continue;
-        places.push({ id: places.length + 1, mistake: k, file: f.file, line, why: String(s.why).slice(0, 1200), verdict: "unsure", reason: "Not double-checked." }); fresh++;
+    for (const [k, m] of mistakes.entries()) {
+      const label = mistakes.length > 1 ? `, mistake ${k + 1} of ${mistakes.length}` : "", rounds = mistakes.length > 1 ? 2 : 3, found = [];
+      emit({ type: "phase", title: `Look for it elsewhere${label}` });
+      for (let i = 0; i < rounds && places.length < MAX_PLACES; i++) {
+        const h = await ask("check/hunter", { ...m, fix: fix.diff, alreadyReported: places.map((p) => `${p.file}:${p.line}`) });
+        let fresh = 0;
+        for (const s of h.sites ?? []) {
+          const f = await repo.read(s.file, 1, 1).catch(() => null), line = Math.trunc(s.line);
+          if (!f || !(line >= 1 && line <= f.lines)) { dropped++; emit({ type: "correction", text: `${s.file}:${s.line} doesn't exist, so it was dropped.` }); continue; }
+          if (places.length >= MAX_PLACES || places.some((p) => p.file === f.file && Math.abs(p.line - line) <= 3)) continue;
+          const place = { id: places.length + 1, mistake: k, file: f.file, line, why: String(s.why).slice(0, 1200), verdict: "unsure", reason: "Not double-checked." };
+          places.push(place); found.push(place); fresh++;
+        }
+        if (!fresh) break;
       }
-      if (!fresh) break;
-    }
-    if (places.length) emit({ type: "phase", title: "Try to prove each one wrong" });
-    for (let i = 0; i < places.length; i += BATCH) {
-      const batch = places.slice(i, i + BATCH);
-      const d = await ask("check/doubter", { places: batch.map(({ id, mistake, file, line, why }) => ({ id, mistake: mistakes[mistake].mistake, file, line, claim: why })) });
-      for (const v of d.verdicts ?? []) { const p = batch.find((x) => x.id === v.id); if (p && ["real", "safe", "unsure"].includes(v.verdict)) Object.assign(p, { verdict: v.verdict, reason: String(v.reason).slice(0, 1200) }); }
+      // Double-check before the next hunt, so a run that stops early still has finished results.
+      if (found.length) emit({ type: "phase", title: `Try to prove each one wrong${label}` });
+      for (let i = 0; i < found.length; i += BATCH) {
+        const batch = found.slice(i, i + BATCH);
+        const d = await ask("check/doubter", { mistake: m.mistake, places: batch.map(({ id, file, line, why }) => ({ id, file, line, claim: why })) });
+        for (const v of d.verdicts ?? []) { const p = batch.find((x) => x.id === v.id); if (p && ["real", "safe", "unsure"].includes(v.verdict)) Object.assign(p, { verdict: v.verdict, reason: String(v.reason).slice(0, 1200) }); }
+      }
     }
   } catch (e) { stopped = e.message; emit({ type: "correction", text: `Stopped early: ${e.message}` }); }
 
