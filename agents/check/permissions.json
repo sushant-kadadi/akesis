@@ -1,0 +1,5 @@
+{
+  "check/reader": ["code.search", "code.read"],
+  "check/hunter": ["code.search", "code.read"],
+  "check/doubter": ["code.search", "code.read"]
+}

@@ -18,6 +18,9 @@ const submit = {
   reproducer: { explanation: s },
   repairer: { explanation: s },
   hunter: { sites: { type: "array", items: { type: "object", properties: { file: s, line: { type: "integer" }, why: s }, required: ["file", "line", "why"] } }, explanation: s },
+  "check/reader": { clear: { type: "boolean" }, mistakes: { type: "array", items: { type: "object", properties: { mistake: s, pattern: s }, required: ["mistake", "pattern"] } }, explanation: s },
+  "check/hunter": { sites: { type: "array", items: { type: "object", properties: { file: s, line: { type: "integer" }, why: s }, required: ["file", "line", "why"] } }, explanation: s },
+  "check/doubter": { verdicts: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, verdict: { type: "string", enum: ["real", "safe", "unsure"] }, reason: s }, required: ["id", "verdict", "reason"] } } },
 };
 const MAX_TURNS = 40;
 // A spending guard. The run stops cleanly when it's reached.
